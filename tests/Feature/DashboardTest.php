@@ -39,6 +39,45 @@ class DashboardTest extends TestCase
         $this->withoutVite()->get('/dashboard?reporte=missing')->assertNotFound();
     }
 
+    public function test_dashboard_displays_messenger_interactions_and_detail_safely(): void
+    {
+        $this->fakeRows([
+            ['id' => 'fin-1', 'created_at' => '2026-12-05 00:00:00', 'data' => json_encode(['request_id' => 'R2', 'mes' => 'Diciembre 2026'])],
+            [
+                'id' => 'msg-1',
+                'created_at' => '2026-12-06 01:20:00',
+                'data' => json_encode([
+                    'request_id' => 'messenger:m_dash_1',
+                    'canal' => 'messenger',
+                    'messenger' => [
+                        'sender_id' => 'psid_dash_1',
+                        'message_id' => 'm_dash_1',
+                        'incoming_message' => 'Hola <script>alert(2)</script>',
+                        'reply_message' => 'Te canalizo con un especialista.',
+                        'status' => 'escalated',
+                        'escalated' => true,
+                        'escalation_reason' => 'human_or_sensitive_request',
+                        'total_latency_ms' => 240,
+                    ],
+                ]),
+            ],
+        ]);
+
+        $this->withoutVite()->get('/dashboard')
+            ->assertOk()
+            ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'fin-1')
+            ->assertSee('Interacciones Messenger')
+            ->assertSee('psid_dash_1')
+            ->assertDontSee('<script>alert(2)</script>', false);
+
+        $this->withoutVite()->get('/dashboard?reporte=msg-1')
+            ->assertOk()
+            ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'msg-1' && $report['is_messenger'])
+            ->assertSee('psid_dash_1')
+            ->assertSee('Escalada a humano')
+            ->assertDontSee('<script>alert(2)</script>', false);
+    }
+
     /**
      * The query is faked so these tests run without a database driver.
      *

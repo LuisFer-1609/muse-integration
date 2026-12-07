@@ -10,14 +10,14 @@ use Illuminate\View\View;
 class DashboardController extends Controller
 {
     private const CATEGORY_COLORS = [
-        'Servicios' => '#3987e5',
-        'Despensa' => '#008300',
-        'Comida' => '#d55181',
-        'Entretenimiento' => '#c98500',
-        'Escuela' => '#199e70',
-        'Salud' => '#d95926',
-        'Transporte' => '#9085e9',
-        'Compras' => '#e66767',
+        'Servicios' => '#2563eb',
+        'Despensa' => '#059669',
+        'Comida' => '#d97706',
+        'Entretenimiento' => '#7c3aed',
+        'Escuela' => '#0891b2',
+        'Salud' => '#dc2626',
+        'Transporte' => '#4f46e5',
+        'Compras' => '#475569',
     ];
 
     public function __invoke(Request $request): View
@@ -26,20 +26,39 @@ class DashboardController extends Controller
             DB::table('reportes')->select('id', 'data', 'created_at')->get()
         );
 
+        $financialReports = $reports
+            ->reject(fn (array $report): bool => $report['is_messenger'])
+            ->values();
+
+        $messengerReports = $reports
+            ->filter(fn (array $report): bool => $report['is_messenger'])
+            ->reject(fn (array $report): bool => $report['is_superseded'])
+            ->reverse()
+            ->values();
+
         $selected = $request->filled('reporte')
             ? $reports->firstWhere('row_id', $request->query('reporte'))
-            : $reports->last();
+            : ($financialReports->last() ?? $reports->last());
 
         abort_if($request->filled('reporte') && $selected === null, 404);
 
         $months = ReportNormalizer::months($reports);
+        $hasFinancialCharts = $selected !== null && ! $selected['is_messenger'];
 
         return view('dashboard', [
             'report' => $selected,
+            'latestFinancialReport' => $financialReports->last(),
+            'messengerReports' => $messengerReports,
+            'messengerSummary' => [
+                'total' => $messengerReports->count(),
+                'answered' => $messengerReports->filter(fn (array $report): bool => ($report['messenger']['status'] ?? null) === 'answered')->count(),
+                'escalated' => $messengerReports->filter(fn (array $report): bool => (bool) ($report['messenger']['escalated'] ?? false))->count(),
+                'errors' => $messengerReports->filter(fn (array $report): bool => ! empty($report['messenger']['error']) || in_array($report['messenger']['status'] ?? '', ['muse_error', 'delivery_error', 'failed'], true))->count(),
+            ],
             'history' => $reports->reverse()->values(),
             'months' => $months,
             'colors' => self::CATEGORY_COLORS,
-            'charts' => $selected === null ? null : [
+            'charts' => ! $hasFinancialCharts ? null : [
                 'weeks' => $selected['weeks'],
                 'categories' => [
                     'labels' => array_keys($selected['categories']),

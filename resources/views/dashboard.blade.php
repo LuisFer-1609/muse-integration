@@ -1,281 +1,533 @@
 @php
     $money = fn ($value): string => $value === null ? 'No disponible' : ($value < 0 ? '-' : '').'$'.number_format(abs($value), 2);
-    $card = 'relative overflow-hidden rounded-3xl border border-white/[0.07] bg-linear-to-b from-white/[0.055] to-white/[0.02] p-6 shadow-[0_20px_60px_-25px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:p-7';
-    $cardLabels = ['consumo_bbva_8834' => 'Consumo BBVA *8834', 'pagos_a_bbva' => 'Pagos a BBVA', 'pagos_a_nu' => 'Pagos a Nu', 'saldo_pendiente_bbva' => 'Saldo pendiente BBVA'];
-    $tones = [
-        'sky' => 'bg-sky-400/10 text-sky-300 ring-sky-400/25',
-        'rose' => 'bg-rose-400/10 text-rose-300 ring-rose-400/25',
-        'emerald' => 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/25',
-        'violet' => 'bg-violet-400/10 text-violet-300 ring-violet-400/25',
-        'amber' => 'bg-amber-400/10 text-amber-300 ring-amber-400/25',
-        'fuchsia' => 'bg-fuchsia-400/10 text-fuchsia-300 ring-fuchsia-400/25',
-        'indigo' => 'bg-indigo-400/10 text-indigo-300 ring-indigo-400/25',
-        'slate' => 'bg-white/5 text-slate-300 ring-white/10',
+    $surface = 'rounded-2xl border border-slate-200/90 bg-white shadow-xs';
+    $card = $surface.' p-5 sm:p-6';
+    $cardLabels = [
+        'consumo_bbva_8834' => 'Consumo BBVA *8834',
+        'pagos_a_bbva' => 'Pagos a BBVA',
+        'pagos_a_nu' => 'Pagos a Nu',
+        'saldo_pendiente_bbva' => 'Saldo pendiente BBVA',
     ];
-    $icons = [
-        'up' => 'M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941',
-        'down' => 'M2.25 6 9 12.75l4.286-4.286a11.948 11.948 0 0 1 4.306 6.43l.776 2.898m0 0 3.182-5.511m-3.182 5.51-5.511-3.181',
-        'wallet' => 'M21 12a2.25 2.25 0 0 0-2.25-2.25H15a3 3 0 1 1-6 0H5.25A2.25 2.25 0 0 0 3 12m18 0v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 9m18 0V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v3',
-        'heart' => 'M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z',
-        'chart' => 'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z',
-        'pie' => 'M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z',
-        'calendar' => 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5',
-        'store' => 'M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72',
-        'bug' => 'M12 12.75c1.148 0 2.278.08 3.383.237 1.037.146 1.866.966 1.866 2.013 0 3.728-2.35 6.75-5.25 6.75S6.75 18.728 6.75 15c0-1.046.83-1.867 1.866-2.013A24.204 24.204 0 0 1 12 12.75Zm0 0c2.883 0 5.647.508 8.207 1.44a23.91 23.91 0 0 1-1.152 6.06M12 12.75c-2.883 0-5.647.508-8.208 1.44.125 2.104.52 4.136 1.153 6.06M12 12.75a2.25 2.25 0 0 0 2.248-2.354M12 12.75a2.25 2.25 0 0 1-2.248-2.354M12 8.25c.995 0 1.971-.08 2.922-.236.403-.066.74-.358.795-.762a3.778 3.778 0 0 0-.399-2.25M12 8.25c-.995 0-1.97-.08-2.922-.236-.402-.066-.74-.358-.795-.762a3.734 3.734 0 0 1 .4-2.253M12 8.25a2.25 2.25 0 0 0-2.248 2.146M12 8.25a2.25 2.25 0 0 1 2.248 2.146M8.683 5a6.032 6.032 0 0 1-1.155-1.002c.07-.63.27-1.222.574-1.747m.581 2.749A3.75 3.75 0 0 1 15.318 5m0 0c.427-.283.815-.62 1.155-.999a4.471 4.471 0 0 0-.575-1.752M4.921 6a24.048 24.048 0 0 0-.392 3.314c1.668.546 3.416.914 5.223 1.082M19.08 6c.205 1.08.337 2.187.392 3.314a23.882 23.882 0 0 1-5.223 1.082',
-        'card' => 'M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z',
-        'list' => 'M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z',
-        'clock' => 'M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
-        'info' => 'm11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z',
-        'doc' => 'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z',
-        'search' => 'm21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z',
+    $messengerStatusMeta = [
+        'answered' => ['Respondida', 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200'],
+        'escalated' => ['Escalada a humano', 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200'],
+        'muse_error' => ['Error MUSE', 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200'],
+        'delivery_error' => ['Error Messenger', 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200'],
+        'failed' => ['Fallida', 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200'],
     ];
-    $icon = fn (string $name, string $size = 'size-5'): string => '<svg class="'.$size.'" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="'.$icons[$name].'"/></svg>';
-    $badge = fn (string $name, string $tone): string => '<span class="grid size-10 shrink-0 place-items-center rounded-2xl ring-1 '.$tones[$tone].'">'.$icon($name).'</span>';
-    $heading = fn (string $title, string $name, string $tone, ?string $subtitle = null): string => '<div class="flex items-center gap-3">'.$badge($name, $tone).'<div><h2 class="text-base font-semibold tracking-tight text-white">'.e($title).'</h2>'.($subtitle ? '<p class="text-xs text-slate-400">'.e($subtitle).'</p>' : '').'</div></div>';
-    $delay = fn (int $step): string => 'animation-delay: '.($step * 70).'ms';
+    $guardrailLabels = [
+        'escalated_human_or_sensitive_request' => 'Solicitud de asesor o caso sensible',
+        'blocked_unverified_private_data_query' => 'Consulta privada sin verificación',
+        'blocked_unverified_data_or_folio' => 'Dato o folio no verificado bloqueado',
+        'empty_muse_reply' => 'Respuesta vacía de MUSE',
+        'muse_escalated' => 'Escalamiento indicado por MUSE',
+        'muse_fallback_used' => 'Respuesta segura de respaldo',
+        'reply_truncated' => 'Respuesta ajustada al límite',
+    ];
+    $reasonLabels = [
+        'human_or_sensitive_request' => 'El usuario solicitó asesor humano o reportó un caso sensible',
+        'unverified_private_data_requested' => 'Consulta de saldo, folio o estatus privado sin verificación',
+        'guardrail_blocked_unverified_claim' => 'Se bloqueó una confirmación o folio no verificado',
+        'muse_timeout' => 'Tiempo de espera agotado al consultar MUSE',
+        'muse_http_error' => 'Error HTTP al consultar MUSE',
+        'messenger_delivery_failed' => 'No se pudo entregar la respuesta vía Messenger',
+        'muse_not_configured' => 'Endpoint de MUSE no configurado',
+    ];
+    $messengerStatus = fn (?string $status): array => $messengerStatusMeta[$status ?? ''] ?? [ucfirst((string) ($status ?: 'Desconocido')), 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200'];
+    $latency = fn (?int $ms): string => $ms === null ? '—' : number_format($ms).' ms';
+    $formatDateParts = function (?string $raw): array {
+        if (! is_string($raw) || trim($raw) === '') {
+            return ['—', '', ''];
+        }
+
+        try {
+            $dt = \Illuminate\Support\Carbon::parse($raw)->locale('es');
+
+            return [
+                $dt->translatedFormat('d M Y'),
+                $dt->format('H:i').' UTC',
+                $raw,
+            ];
+        } catch (\Throwable) {
+            return [$raw, '', $raw];
+        }
+    };
 @endphp
 <!DOCTYPE html>
-<html lang="es" class="scheme-dark">
+<html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>MUSE Finanzas</title>
+    <title>MUSE · Panel de control</title>
     @fonts
     @vite(['resources/css/app.css', 'resources/js/dashboard.js'])
 </head>
-<body class="min-h-screen bg-[#05070c] font-sans text-slate-200 antialiased selection:bg-indigo-500/40">
-<div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden">
-    <div class="absolute -left-40 -top-40 size-[36rem] rounded-full bg-indigo-600/25 blur-[140px]"></div>
-    <div class="absolute -right-32 top-1/4 size-[30rem] rounded-full bg-sky-500/15 blur-[140px]"></div>
-    <div class="absolute -bottom-48 left-1/3 size-[34rem] rounded-full bg-fuchsia-600/15 blur-[150px]"></div>
-    <div class="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]"></div>
-</div>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900">
 
-<main class="relative mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8 sm:py-14">
+<nav class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+        <a href="{{ route('dashboard') }}" class="flex items-center gap-3 text-slate-900">
+            <span class="grid size-9 place-items-center rounded-lg bg-slate-900 text-sm font-semibold tracking-tight text-white">M</span>
+            <div class="leading-tight">
+                <span class="block text-sm font-semibold text-slate-900">MUSE</span>
+                <span class="block text-xs text-slate-500">Reportes y Messenger</span>
+            </div>
+        </a>
+
+        @if ($report !== null)
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                @if ($report['is_messenger'] && $latestFinancialReport)
+                    <a href="{{ route('dashboard', ['reporte' => $latestFinancialReport['row_id']]) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900">Finanzas</a>
+                @endif
+                @if ($messengerReports->isNotEmpty())
+                    <a href="#messenger-interacciones" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900">
+                        <span>Messenger</span>
+                        <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600">{{ $messengerSummary['total'] }}</span>
+                    </a>
+                @endif
+                <a href="#historial" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900">Historial</a>
+                @if (! $report['is_messenger'] && $report['pdf_url'])
+                    <a href="{{ $report['pdf_url'] }}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-slate-900 px-3.5 py-1.5 font-medium text-white transition hover:bg-slate-800">Ver PDF</a>
+                @endif
+            </div>
+        @endif
+    </div>
+</nav>
+
+<main class="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
 @if ($report === null)
-    <section class="{{ $card }} animate-rise py-16 text-center">
-        <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-linear-to-br from-indigo-500 to-fuchsia-500 text-xl font-bold text-white shadow-lg shadow-indigo-500/30">M</div>
-        <h1 class="mt-5 text-2xl font-semibold text-white">MUSE Finanzas</h1>
-        <p class="mt-2 text-slate-400">Todavía no hay reportes para mostrar.</p>
+    <section class="{{ $card }} py-16 text-center">
+        <div class="mx-auto grid size-12 place-items-center rounded-xl bg-slate-900 text-base font-semibold text-white">M</div>
+        <h1 class="mt-4 text-xl font-semibold text-slate-900">MUSE Finanzas y Messenger</h1>
+        <p class="mt-1.5 text-sm text-slate-500">Todavía no hay reportes registrados para mostrar.</p>
     </section>
 @else
-    <header class="animate-rise flex flex-wrap items-end justify-between gap-6">
-        <div class="flex items-start gap-4">
-            <div class="grid size-14 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-xl font-bold text-white shadow-lg shadow-indigo-500/30 ring-1 ring-white/20">M</div>
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300/80">MUSE Finanzas · {{ $report['holder'] }}</p>
-                <h1 class="mt-1 bg-linear-to-r from-white via-indigo-100 to-sky-300 bg-clip-text text-4xl font-semibold tracking-tight text-transparent sm:text-5xl">{{ $report['month_label'] }}</h1>
-                <div class="mt-3 flex flex-wrap gap-2 text-xs">
-                    @foreach (array_filter([$report['period'], $report['currency'], $report['request_id']]) as $chip)
-                        <span class="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-slate-300">{{ $chip }}</span>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-        <div class="flex flex-wrap gap-3 text-sm">
-            @if ($report['is_superseded'])
-                <span class="inline-flex items-center gap-2 rounded-xl bg-amber-400/10 px-4 py-2.5 text-amber-300 ring-1 ring-amber-400/25">⚠ Versión reemplazada</span>
-            @endif
-            <a href="#historial" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.08]">{!! $icon('clock', 'size-4') !!} Historial</a>
-            @if ($report['pdf_url'])
-                <a href="{{ $report['pdf_url'] }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl bg-linear-to-r from-indigo-500 to-sky-500 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110">{!! $icon('doc', 'size-4') !!} Ver PDF</a>
-            @endif
-        </div>
-    </header>
+    @if ($report['is_messenger'])
+        @php($messenger = $report['messenger'])
+        @php([$statusLabel, $statusClasses] = $messengerStatus($messenger['status'] ?? null))
+        @php([$processedDate, $processedTime, $processedRaw] = $formatDateParts($messenger['processed_at'] ?? $report['received_at']))
+        @php([$eventDate, $eventTime] = $formatDateParts($messenger['event_timestamp'] ?? null))
 
-    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-        @foreach ([
-            ['Ingresos', $money($report['income']), 'text-white', null, 'up', 'sky', 'from-sky-400 to-indigo-500'],
-            ['Gastos reales', $money($report['expenses']), 'text-white', null, 'down', 'rose', 'from-rose-400 to-orange-400'],
-            ['Balance', $money($report['balance']), $report['balance'] < 0 ? 'text-rose-400' : ($report['balance'] > 0 ? 'text-emerald-400' : 'text-white'), 'Tasa de ahorro: '.($report['savings_rate'] === null ? 'no calculable' : $report['savings_rate'].'%'), 'wallet', 'emerald', 'from-emerald-400 to-teal-400'],
-            ['Salud financiera', $report['health'] === null ? 'No calculable' : $report['health'].' / 100', 'text-white', null, 'heart', 'violet', 'from-violet-400 to-fuchsia-500'],
-        ] as [$title, $value, $color, $detail, $iconName, $tone, $accent])
-            <article class="{{ $card }} group animate-rise transition duration-300 hover:-translate-y-1 hover:border-white/15" style="{{ $delay($loop->iteration) }}">
-                <div class="absolute inset-x-6 top-0 h-px bg-linear-to-r {{ $accent }} opacity-70"></div>
-                <div class="absolute -right-10 -top-10 size-32 rounded-full bg-linear-to-br {{ $accent }} opacity-10 blur-2xl transition group-hover:opacity-25"></div>
-                <div class="relative flex items-start justify-between gap-4">
-                    <div class="min-w-0">
-                        <h2 class="text-sm font-medium text-slate-400">{{ $title }}</h2>
-                        <p class="mt-3 truncate text-3xl font-semibold tracking-tight tabular-nums {{ $color }}">{{ $value }}</p>
-                        @if ($detail)
-                            <p class="mt-2 text-xs text-slate-400">{{ $detail }}</p>
-                        @endif
-                    </div>
-                    @if ($title === 'Salud financiera' && $report['health'] !== null)
-                        @php($score = min(100, max(0, $report['health'])))
-                        <div class="relative grid size-16 shrink-0 place-items-center rounded-full" style="background: conic-gradient(#a78bfa 0deg, #e879f9 {{ $score * 3.6 }}deg, rgba(255,255,255,0.08) {{ $score * 3.6 }}deg)">
-                            <div class="grid size-12 place-items-center rounded-full bg-[#0c0e16] text-violet-300">{!! $icon('heart', 'size-5') !!}</div>
-                        </div>
-                    @else
-                        {!! $badge($iconName, $tone) !!}
+        <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div class="min-w-0">
+                <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Detalle de interacción · Facebook Messenger</p>
+                <div class="mt-1 flex flex-wrap items-center gap-3">
+                    <h1 class="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $messenger['sender_id'] ?? 'Remitente desconocido' }}</h1>
+                    <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $statusClasses }}">{{ $statusLabel }}</span>
+                    @if ($messenger['escalated'] && ($messenger['status'] ?? '') !== 'escalated')
+                        <span class="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Escalado a humano</span>
                     @endif
                 </div>
+                <p class="mt-2 truncate font-mono text-xs text-slate-500" title="{{ $report['request_id'] }}">
+                    ID: {{ $messenger['message_id'] ?? $report['request_id'] }}
+                </p>
+            </div>
+        </header>
+
+        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <article class="{{ $card }}">
+                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Estado</h2>
+                <p class="mt-2 text-xl font-semibold text-slate-900">{{ $statusLabel }}</p>
+                <p class="mt-1.5 text-xs text-slate-500">MUSE: <span class="font-medium text-slate-700">{{ $messenger['muse_status'] ?? '—' }}</span> · Envío: <span class="font-medium text-slate-700">{{ $messenger['delivery_status'] ?? '—' }}</span></p>
             </article>
-        @endforeach
-    </section>
+            <article class="{{ $card }}">
+                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Escalamiento</h2>
+                <p class="mt-2 text-xl font-semibold {{ $messenger['escalated'] ? 'text-amber-700' : 'text-emerald-700' }}">{{ $messenger['escalated'] ? 'Requerido (Humano)' : 'Automático' }}</p>
+                <p class="mt-1.5 text-xs text-slate-500">{{ $reasonLabels[$messenger['escalation_reason'] ?? ''] ?? ($messenger['escalation_reason'] ?: 'Resuelto directamente por MUSE') }}</p>
+            </article>
+            <article class="{{ $card }}">
+                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Latencia total</h2>
+                <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900">{{ $latency($messenger['total_latency_ms']) }}</p>
+                <p class="mt-1.5 whitespace-nowrap text-xs tabular-nums text-slate-500">MUSE {{ $latency($messenger['muse_ms']) }} · Envío {{ $latency($messenger['messenger_ms']) }}</p>
+            </article>
+            <article class="{{ $card }}">
+                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Procesado</h2>
+                <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" title="{{ $processedRaw }}">{{ $processedDate }}</p>
+                <p class="mt-1.5 text-xs tabular-nums text-slate-500">{{ $processedTime }}@if ($eventTime) · Evento {{ $eventTime }}@endif</p>
+            </article>
+        </section>
 
-    <section class="grid gap-6 *:min-w-0 lg:grid-cols-5">
-        <article class="{{ $card }} animate-rise lg:col-span-3" style="{{ $delay(5) }}">
-            {!! $heading('Gasto por semana', 'chart', 'sky') !!}
-            @if (array_sum($report['weeks']) > 0)
-                <div class="relative mt-6 h-72"><canvas id="weeks-chart" aria-label="Gasto por semana"></canvas></div>
-                <dl class="mt-6 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                    @foreach ($report['weeks'] as $amount)
-                        <div class="rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-3">
-                            <dt class="text-xs text-slate-400">Semana {{ $loop->iteration }}</dt>
-                            <dd class="mt-1 font-semibold tabular-nums text-white">{{ $money($amount) }}</dd>
+        <section class="grid gap-5 lg:grid-cols-2">
+            <article class="{{ $card }} flex flex-col justify-between gap-5">
+                <div>
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-900">Mensaje entrante</h2>
+                            <p class="text-xs text-slate-500">Recibido desde Messenger · PSID {{ $messenger['sender_id'] ?? '—' }}</p>
                         </div>
-                    @endforeach
+                        <span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">Usuario</span>
+                    </div>
+                    <div class="mt-4 rounded-xl border border-slate-200/80 bg-slate-50 p-4 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800">{{ $messenger['incoming_message'] ?? 'Sin contenido registrado.' }}</div>
+                </div>
+                <dl class="grid gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-2">
+                    <div class="min-w-0">
+                        <dt class="text-slate-500">Message ID</dt>
+                        <dd class="mt-0.5 truncate font-mono text-slate-700" title="{{ $messenger['message_id'] ?? '' }}">{{ $messenger['message_id'] ?? '—' }}</dd>
+                    </div>
+                    <div class="min-w-0">
+                        <dt class="text-slate-500">Página receptora</dt>
+                        <dd class="mt-0.5 truncate font-mono text-slate-700" title="{{ $messenger['recipient_id'] ?? '' }}">{{ $messenger['recipient_id'] ?? '—' }}</dd>
+                    </div>
                 </dl>
-            @else
-                <p class="mt-6 rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-slate-400">Sin movimientos en este periodo.</p>
-            @endif
-        </article>
-        <article class="{{ $card }} animate-rise lg:col-span-2" style="{{ $delay(6) }}">
-            {!! $heading('Categorías', 'pie', 'fuchsia') !!}
-            @if ($report['categories'])
-                <div class="relative mt-6 h-56"><canvas id="categories-chart" aria-label="Gasto por categoría"></canvas></div>
-                <ul class="mt-6 space-y-3 text-sm">
-                    @foreach ($report['categories'] as $name => $amount)
-                        @php($share = $report['expenses'] ? $amount / $report['expenses'] * 100 : null)
-                        <li>
-                            <div class="flex items-center gap-3">
-                                <span class="size-2.5 rounded-full ring-4 ring-white/[0.03]" style="background: {{ $colors[$name] ?? '#8b93a7' }}"></span>
-                                <span class="flex-1 text-slate-200">{{ $name }}</span>
-                                <span class="tabular-nums text-white">{{ $money($amount) }}</span>
-                                <span class="w-14 text-right tabular-nums text-slate-400">{{ $share !== null ? number_format($share, 1).'%' : '' }}</span>
-                            </div>
-                            @if ($share !== null)
-                                <div class="ml-5 mt-1.5 h-1 rounded-full bg-white/[0.06]"><div class="h-full rounded-full" style="width: {{ min(100, max(0, $share)) }}%; background: {{ $colors[$name] ?? '#8b93a7' }}"></div></div>
-                            @endif
-                        </li>
-                    @endforeach
-                </ul>
-            @else
-                <p class="mt-6 rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-slate-400">Sin movimientos en este periodo.</p>
-            @endif
-        </article>
-    </section>
+            </article>
 
-    <section class="grid gap-6 *:min-w-0 lg:grid-cols-5">
-        <article class="{{ $card }} animate-rise lg:col-span-3" style="{{ $delay(7) }}">
-            {!! $heading('Comparativo mensual', 'calendar', 'indigo', 'Usa la versión más reciente de cada reporte.') !!}
-            <div class="relative mt-6 h-72"><canvas id="months-chart" aria-label="Ingresos y gastos por mes"></canvas></div>
-        </article>
-        <article class="{{ $card }} animate-rise lg:col-span-2" style="{{ $delay(8) }}">
-            {!! $heading('Top comercios', 'store', 'amber') !!}
-            @php($topMax = max(1, ...array_map(fn ($merchant) => abs($merchant['monto_mxn'] ?? 0), $report['top_merchants'] ?: [['monto_mxn' => 1]])))
-            <ol class="mt-6 space-y-4 text-sm">
-                @forelse ($report['top_merchants'] as $merchant)
-                    <li class="flex items-center gap-4">
-                        <span class="grid size-8 shrink-0 place-items-center rounded-xl bg-white/[0.05] text-xs font-semibold text-slate-300 ring-1 ring-white/10">{{ $loop->iteration }}</span>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex justify-between gap-4"><span class="truncate text-slate-200">{{ $merchant['comercio'] }}</span><span class="tabular-nums text-white">{{ $money($merchant['monto_mxn']) }}</span></div>
-                            <div class="mt-1.5 h-1 rounded-full bg-white/[0.06]"><div class="h-full rounded-full bg-linear-to-r from-amber-400 to-orange-500" style="width: {{ abs($merchant['monto_mxn'] ?? 0) / $topMax * 100 }}%"></div></div>
+            <article class="{{ $card }} flex flex-col justify-between gap-5">
+                <div>
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-900">Respuesta de MUSE</h2>
+                            <p class="text-xs text-slate-500">{{ $messenger['reply_message_id'] ? 'Reply MID: '.$messenger['reply_message_id'] : 'Respuesta procesada con guardrails' }}</p>
                         </div>
-                    </li>
-                @empty
-                    <li class="rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center text-slate-400">Sin comercios registrados.</li>
-                @endforelse
-            </ol>
-        </article>
-    </section>
+                        <span class="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">MUSE</span>
+                    </div>
+                    <div class="mt-4 rounded-xl border border-slate-200/80 bg-white p-4 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800">{{ $messenger['reply_message'] ?? 'Sin respuesta registrada.' }}</div>
 
-    <section class="grid gap-6 *:min-w-0 lg:grid-cols-2">
-        <article class="{{ $card }} animate-rise" style="{{ $delay(9) }}">
-            {!! $heading('Gastos hormiga y pagos', 'bug', 'emerald') !!}
-            <dl class="mt-6 grid gap-3 text-sm sm:grid-cols-2">
-                <div class="rounded-2xl border border-white/5 bg-white/[0.03] p-4"><dt class="text-slate-400">Gastos hormiga</dt><dd class="mt-2 text-xl font-semibold tabular-nums text-white">{{ $money($report['small_expenses']) }}</dd></div>
-                <div class="rounded-2xl border border-white/5 bg-white/[0.03] p-4"><dt class="text-slate-400">Pagos de tarjeta y transferencias</dt><dd class="mt-2 text-xl font-semibold tabular-nums text-white">{{ $money($report['card_payments']) }}</dd></div>
-            </dl>
-        </article>
-        <article class="{{ $card }} animate-rise" style="{{ $delay(10) }}">
-            {!! $heading('Tarjetas de crédito', 'card', 'sky') !!}
-            <dl class="mt-6 grid gap-3 text-sm sm:grid-cols-2">
-                @forelse ($report['credit_cards'] as $key => $amount)
-                    <div class="rounded-2xl border border-white/5 bg-white/[0.03] p-4"><dt class="text-slate-400">{{ $cardLabels[$key] ?? ucfirst(str_replace('_', ' ', $key)) }}</dt><dd class="mt-2 text-xl font-semibold tabular-nums text-white">{{ $money($amount) }}</dd></div>
-                @empty
-                    <p class="rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center text-slate-400 sm:col-span-2">Sin datos de tarjetas.</p>
-                @endforelse
-            </dl>
-        </article>
-    </section>
+                    @if ($messenger['error'])
+                        <div class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-relaxed text-red-800">
+                            <span class="font-semibold">Error registrado:</span> {{ $messenger['error'] }}
+                        </div>
+                    @endif
+                </div>
 
-    <section class="{{ $card }} animate-rise" style="{{ $delay(11) }}">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                {!! $badge('list', 'violet') !!}
-                <h2 class="text-base font-semibold tracking-tight text-white">Movimientos <span id="movements-count" class="ml-2 rounded-full bg-white/[0.06] px-2.5 py-0.5 text-xs font-medium text-slate-300">{{ count($report['movements']) }}</span></h2>
+                @if (! empty($messenger['guardrail_flags']))
+                    <div class="border-t border-slate-100 pt-4">
+                        <p class="text-xs font-medium text-slate-500">Reglas aplicadas</p>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            @foreach ($messenger['guardrail_flags'] as $flag)
+                                <span class="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" title="{{ $flag }}">{{ $guardrailLabels[$flag] ?? $flag }}</span>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </article>
+        </section>
+    @else
+        <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Reporte financiero @if ($report['holder'])· {{ $report['holder'] }}@endif</p>
+                <div class="mt-1 flex flex-wrap items-center gap-3">
+                    <h1 class="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $report['month_label'] }}</h1>
+                    @if ($report['is_superseded'])
+                        <span class="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Versión reemplazada</span>
+                    @endif
+                </div>
+                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    @foreach (array_filter([$report['period'], $report['currency'], $report['request_id']]) as $chip)
+                        <span class="rounded-md bg-white px-2.5 py-1 ring-1 ring-inset ring-slate-200">{{ $chip }}</span>
+                    @endforeach
+                </div>
             </div>
-            <div class="flex flex-wrap gap-3 text-sm">
-                @php($field = 'rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-slate-200 outline-none transition placeholder:text-slate-500 hover:border-white/20 focus:border-indigo-400/60 focus:ring-4 focus:ring-indigo-500/15')
-                <label class="relative">
-                    <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{!! $icon('search', 'size-4') !!}</span>
-                    <input id="filter-search" type="search" placeholder="Buscar comercio" aria-label="Buscar comercio" class="{{ $field }} pl-9">
-                </label>
-                @foreach (['category' => ['categoria', 'Todas las categorías'], 'card' => ['tarjeta', 'Todas las tarjetas']] as $name => [$key, $all])
-                    <select id="filter-{{ $name }}" aria-label="{{ $all }}" class="{{ $field }}">
-                        <option value="">{{ $all }}</option>
-                        @foreach (collect($report['movements'])->pluck($key)->filter()->unique()->sort() as $option)
-                            <option>{{ $option }}</option>
+        </header>
+
+        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <article class="{{ $card }}">
+                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Ingresos</h2>
+                <p class="mt-2 truncate text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{{ $money($report['income']) }}</p>
+            </article>
+            <article class="{{ $card }}">
+                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Gastos reales</h2>
+                <p class="mt-2 truncate text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{{ $money($report['expenses']) }}</p>
+            </article>
+            <article class="{{ $card }}">
+                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Balance</h2>
+                <p class="mt-2 truncate text-2xl font-semibold tracking-tight tabular-nums {{ $report['balance'] < 0 ? 'text-red-700' : ($report['balance'] > 0 ? 'text-emerald-700' : 'text-slate-900') }}">{{ $money($report['balance']) }}</p>
+                <p class="mt-1.5 text-xs text-slate-500">Tasa de ahorro: {{ $report['savings_rate'] === null ? 'no calculable' : $report['savings_rate'].'%' }}</p>
+            </article>
+            <article class="{{ $card }}">
+                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Salud financiera</h2>
+                <p class="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{{ $report['health'] === null ? 'No calculable' : $report['health'].' / 100' }}</p>
+                @if ($report['health'] !== null)
+                    @php($score = min(100, max(0, $report['health'])))
+                    <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div class="h-full rounded-full bg-blue-600" style="width: {{ $score }}%"></div>
+                    </div>
+                @endif
+            </article>
+        </section>
+
+        <section class="grid gap-5 *:min-w-0 lg:grid-cols-5">
+            <article class="{{ $card }} lg:col-span-3">
+                <h2 class="text-sm font-semibold text-slate-900">Gasto por semana</h2>
+                @if (array_sum($report['weeks']) > 0)
+                    <div class="relative mt-5 h-64"><canvas id="weeks-chart" aria-label="Gasto por semana"></canvas></div>
+                    <dl class="mt-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                        @foreach ($report['weeks'] as $amount)
+                            <div class="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5">
+                                <dt class="text-xs text-slate-500">Semana {{ $loop->iteration }}</dt>
+                                <dd class="mt-0.5 font-semibold tabular-nums text-slate-900">{{ $money($amount) }}</dd>
+                            </div>
                         @endforeach
-                    </select>
-                @endforeach
-            </div>
-        </div>
-        <div class="mt-6 max-h-[32rem] overflow-auto rounded-2xl border border-white/5 [scrollbar-color:rgba(255,255,255,0.15)_transparent]">
-            <table class="w-full min-w-[40rem] text-left text-sm">
-                <thead class="sticky top-0 z-10 bg-[#0f121b]/95 text-xs uppercase tracking-wider text-slate-400 backdrop-blur">
-                    <tr><th class="px-5 py-3.5 font-medium">Fecha</th><th class="font-medium">Comercio</th><th class="font-medium">Categoría</th><th class="font-medium">Tarjeta</th><th class="px-5 text-right font-medium">Monto</th></tr>
-                </thead>
-                <tbody class="divide-y divide-white/[0.04]">
-                    @forelse ($report['movements'] as $movement)
-                        @php($categoryColor = $colors[$movement['categoria'] ?? ''] ?? '#8b93a7')
-                        <tr data-movement data-merchant="{{ $movement['comercio'] ?? '' }}" data-category="{{ $movement['categoria'] ?? '' }}" data-card="{{ $movement['tarjeta'] ?? '' }}" class="transition hover:bg-white/[0.04]">
-                            <td class="px-5 py-3.5 tabular-nums text-slate-400">{{ $movement['fecha'] ?? '' }}</td>
-                            <td class="font-medium text-slate-100">{{ $movement['comercio'] ?? '' }}</td>
-                            <td><span class="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs text-slate-200 ring-1 ring-white/10" style="background: {{ $categoryColor }}22"><span class="size-1.5 rounded-full" style="background: {{ $categoryColor }}"></span>{{ $movement['categoria'] ?? '' }}</span></td>
-                            <td class="text-slate-400">{{ $movement['tarjeta'] ?? '' }}</td>
-                            <td @class(['px-5 text-right font-medium tabular-nums', 'text-rose-300' => ($movement['monto_mxn'] ?? 0) < 0, 'text-emerald-300' => ($movement['monto_mxn'] ?? 0) > 0])>{{ $money($movement['monto_mxn'] ?? null) }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5" class="py-10 text-center text-slate-400">Sin movimientos en este periodo.</td></tr>
-                    @endforelse
-                    <tr id="movements-empty" hidden><td colspan="5" class="py-10 text-center text-slate-400">Ningún movimiento coincide con los filtros.</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+                    </dl>
+                @else
+                    <p class="mt-5 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500">Sin movimientos en este periodo.</p>
+                @endif
+            </article>
 
-    @if ($report['note'])
-        <aside class="animate-rise flex gap-4 rounded-3xl border border-indigo-400/15 bg-indigo-500/[0.06] px-6 py-5 text-sm leading-relaxed text-slate-300" style="{{ $delay(12) }}">
-            <span class="mt-0.5 shrink-0 text-indigo-300">{!! $icon('info') !!}</span>
-            <p>{{ $report['note'] }}</p>
-        </aside>
+            <article class="{{ $card }} lg:col-span-2">
+                <h2 class="text-sm font-semibold text-slate-900">Categorías</h2>
+                @if ($report['categories'])
+                    <div class="relative mt-5 h-52"><canvas id="categories-chart" aria-label="Gasto por categoría"></canvas></div>
+                    <ul class="mt-5 space-y-2.5 text-sm">
+                        @foreach ($report['categories'] as $name => $amount)
+                            @php($share = $report['expenses'] ? $amount / $report['expenses'] * 100 : null)
+                            <li>
+                                <div class="flex items-center gap-2.5">
+                                    <span class="size-2.5 shrink-0 rounded-full" style="background: {{ $colors[$name] ?? '#64748b' }}"></span>
+                                    <span class="flex-1 truncate text-slate-700">{{ $name }}</span>
+                                    <span class="font-medium tabular-nums text-slate-900">{{ $money($amount) }}</span>
+                                    <span class="w-12 text-right text-xs tabular-nums text-slate-500">{{ $share !== null ? number_format($share, 1).'%' : '' }}</span>
+                                </div>
+                                @if ($share !== null)
+                                    <div class="ml-5 mt-1 h-1 rounded-full bg-slate-100"><div class="h-full rounded-full" style="width: {{ min(100, max(0, $share)) }}%; background: {{ $colors[$name] ?? '#64748b' }}"></div></div>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="mt-5 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500">Sin movimientos en este periodo.</p>
+                @endif
+            </article>
+        </section>
+
+        <section class="grid gap-5 *:min-w-0 lg:grid-cols-5">
+            <article class="{{ $card }} lg:col-span-3">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900">Comparativo mensual</h2>
+                    <p class="text-xs text-slate-500">Usa la versión más reciente de cada reporte financiero.</p>
+                </div>
+                <div class="relative mt-5 h-64"><canvas id="months-chart" aria-label="Ingresos y gastos por mes"></canvas></div>
+            </article>
+
+            <article class="{{ $card }} lg:col-span-2">
+                <h2 class="text-sm font-semibold text-slate-900">Top comercios</h2>
+                @php($topMax = max(1, ...array_map(fn ($merchant) => abs($merchant['monto_mxn'] ?? 0), $report['top_merchants'] ?: [['monto_mxn' => 1]])))
+                <ol class="mt-5 space-y-3.5 text-sm">
+                    @forelse ($report['top_merchants'] as $merchant)
+                        <li class="flex items-center gap-3">
+                            <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-600">{{ $loop->iteration }}</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex justify-between gap-3"><span class="truncate text-slate-700">{{ $merchant['comercio'] }}</span><span class="font-medium tabular-nums text-slate-900">{{ $money($merchant['monto_mxn']) }}</span></div>
+                                <div class="mt-1.5 h-1 rounded-full bg-slate-100"><div class="h-full rounded-full bg-blue-600" style="width: {{ abs($merchant['monto_mxn'] ?? 0) / $topMax * 100 }}%"></div></div>
+                            </div>
+                        </li>
+                    @empty
+                        <li class="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-slate-500">Sin comercios registrados.</li>
+                    @endforelse
+                </ol>
+            </article>
+        </section>
+
+        <section class="grid gap-5 *:min-w-0 lg:grid-cols-2">
+            <article class="{{ $card }}">
+                <h2 class="text-sm font-semibold text-slate-900">Gastos hormiga y pagos</h2>
+                <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                    <div class="rounded-xl border border-slate-100 bg-slate-50 p-4"><dt class="text-xs text-slate-500">Gastos hormiga</dt><dd class="mt-1.5 text-lg font-semibold tabular-nums text-slate-900">{{ $money($report['small_expenses']) }}</dd></div>
+                    <div class="rounded-xl border border-slate-100 bg-slate-50 p-4"><dt class="text-xs text-slate-500">Pagos de tarjeta y transferencias</dt><dd class="mt-1.5 text-lg font-semibold tabular-nums text-slate-900">{{ $money($report['card_payments']) }}</dd></div>
+                </dl>
+            </article>
+
+            <article class="{{ $card }}">
+                <h2 class="text-sm font-semibold text-slate-900">Tarjetas de crédito</h2>
+                <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                    @forelse ($report['credit_cards'] as $key => $amount)
+                        <div class="rounded-xl border border-slate-100 bg-slate-50 p-4"><dt class="text-xs text-slate-500">{{ $cardLabels[$key] ?? ucfirst(str_replace('_', ' ', $key)) }}</dt><dd class="mt-1.5 text-lg font-semibold tabular-nums text-slate-900">{{ $money($amount) }}</dd></div>
+                    @empty
+                        <p class="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-slate-500 sm:col-span-2">Sin datos de tarjetas.</p>
+                    @endforelse
+                </dl>
+            </article>
+        </section>
+
+        <section class="{{ $surface }} overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+                <h2 class="text-sm font-semibold text-slate-900">
+                    Movimientos
+                    <span id="movements-count" class="ml-2 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">{{ count($report['movements']) }}</span>
+                </h2>
+                <div class="flex flex-wrap gap-2.5 text-sm">
+                    @php($field = 'rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15')
+                    <input id="filter-search" type="search" placeholder="Buscar comercio" aria-label="Buscar comercio" class="{{ $field }} w-48">
+                    @foreach (['category' => ['categoria', 'Todas las categorías'], 'card' => ['tarjeta', 'Todas las tarjetas']] as $name => [$key, $all])
+                        <select id="filter-{{ $name }}" aria-label="{{ $all }}" class="{{ $field }}">
+                            <option value="">{{ $all }}</option>
+                            @foreach (collect($report['movements'])->pluck($key)->filter()->unique()->sort() as $option)
+                                <option>{{ $option }}</option>
+                            @endforeach
+                        </select>
+                    @endforeach
+                </div>
+            </div>
+            <div class="max-h-[30rem] overflow-auto">
+                <table class="w-full min-w-[44rem] border-collapse text-left text-sm">
+                    <thead class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th class="px-5 py-3">Fecha</th>
+                            <th class="px-4 py-3">Comercio</th>
+                            <th class="px-4 py-3">Categoría</th>
+                            <th class="px-4 py-3">Tarjeta</th>
+                            <th class="px-5 py-3 text-right">Monto</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($report['movements'] as $movement)
+                            @php($categoryColor = $colors[$movement['categoria'] ?? ''] ?? '#64748b')
+                            <tr data-movement data-merchant="{{ $movement['comercio'] ?? '' }}" data-category="{{ $movement['categoria'] ?? '' }}" data-card="{{ $movement['tarjeta'] ?? '' }}" class="transition hover:bg-slate-50">
+                                <td class="whitespace-nowrap px-5 py-3 tabular-nums text-slate-500">{{ $movement['fecha'] ?? '' }}</td>
+                                <td class="px-4 py-3 font-medium text-slate-900">{{ $movement['comercio'] ?? '' }}</td>
+                                <td class="whitespace-nowrap px-4 py-3">
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                                        <span class="size-1.5 rounded-full" style="background: {{ $categoryColor }}"></span>{{ $movement['categoria'] ?? '' }}
+                                    </span>
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-3 text-slate-500">{{ $movement['tarjeta'] ?? '' }}</td>
+                                <td @class(['whitespace-nowrap px-5 py-3 text-right font-medium tabular-nums', 'text-red-700' => ($movement['monto_mxn'] ?? 0) < 0, 'text-emerald-700' => ($movement['monto_mxn'] ?? 0) > 0, 'text-slate-900' => ($movement['monto_mxn'] ?? 0) == 0])>{{ $money($movement['monto_mxn'] ?? null) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="px-5 py-10 text-center text-slate-500">Sin movimientos en este periodo.</td></tr>
+                        @endforelse
+                        <tr id="movements-empty" hidden><td colspan="5" class="px-5 py-10 text-center text-slate-500">Ningún movimiento coincide con los filtros.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @if ($report['note'])
+            <aside class="rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm leading-relaxed text-slate-700 shadow-xs">
+                <p><span class="font-semibold text-slate-900">Nota:</span> {{ $report['note'] }}</p>
+            </aside>
+        @endif
     @endif
 
-    <section id="historial" class="{{ $card }} animate-rise scroll-mt-8" style="{{ $delay(13) }}">
-        {!! $heading('Historial de registros', 'clock', 'slate') !!}
-        <div class="mt-6 overflow-x-auto rounded-2xl border border-white/5">
-            <table class="w-full min-w-[40rem] text-left text-sm">
-                <thead class="bg-white/[0.03] text-xs uppercase tracking-wider text-slate-400">
-                    <tr><th class="px-5 py-3.5 font-medium">Recibido</th><th class="font-medium">Mes</th><th class="font-medium">ID</th><th class="text-right font-medium">Gastos</th><th class="text-right font-medium">Salud</th><th class="px-5 text-right font-medium">Estado</th></tr>
+    @if ($messengerReports->isNotEmpty())
+        <section id="messenger-interacciones" class="{{ $surface }} scroll-mt-20 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">Interacciones Messenger · MUSE</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">Conversaciones recibidas vía webhook y persistidas en <code class="font-mono text-slate-600">/api/reportes</code>.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+                    <span class="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 ring-1 ring-inset ring-slate-200">Total: {{ $messengerSummary['total'] }}</span>
+                    <span class="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 ring-1 ring-inset ring-emerald-200">Respondidas: {{ $messengerSummary['answered'] }}</span>
+                    <span class="whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-amber-800 ring-1 ring-inset ring-amber-200">Escaladas: {{ $messengerSummary['escalated'] }}</span>
+                    <span class="whitespace-nowrap rounded-full bg-red-50 px-2.5 py-1 text-red-700 ring-1 ring-inset ring-red-200">Errores: {{ $messengerSummary['errors'] }}</span>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[64rem] border-collapse text-left text-sm">
+                    <thead class="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th class="w-36 px-5 py-3">Fecha</th>
+                            <th class="w-52 px-4 py-3">Remitente / ID</th>
+                            <th class="px-4 py-3">Mensaje entrante</th>
+                            <th class="px-4 py-3">Respuesta MUSE</th>
+                            <th class="w-44 px-4 py-3 text-right">Latencia</th>
+                            <th class="w-44 px-5 py-3 text-right">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($messengerReports as $item)
+                            @php($msg = $item['messenger'])
+                            @php([$itemStatusLabel, $itemStatusClasses] = $messengerStatus($msg['status'] ?? null))
+                            @php($isCurrentMsg = $item['row_id'] === $report['row_id'])
+                            @php([$rowDate, $rowTime, $rowRawDate] = $formatDateParts($msg['event_timestamp'] ?? $item['received_at']))
+                            <tr @class(['transition hover:bg-slate-50', 'bg-blue-50/50 shadow-[inset_3px_0_0_#2563eb]' => $isCurrentMsg])>
+                                <td class="whitespace-nowrap px-5 py-4 align-top tabular-nums" title="{{ $rowRawDate }}">
+                                    <div class="font-medium text-slate-800">{{ $rowDate }}</div>
+                                    @if ($rowTime)
+                                        <div class="mt-0.5 text-xs text-slate-500">{{ $rowTime }}</div>
+                                    @endif
+                                </td>
+                                <td class="max-w-[13rem] px-4 py-4 align-top">
+                                    <a href="{{ route('dashboard', ['reporte' => $item['row_id']]) }}" class="block truncate font-semibold text-blue-700 hover:text-blue-800 hover:underline" title="{{ $msg['sender_id'] ?? '' }}">{{ $msg['sender_id'] ?? 'Desconocido' }}</a>
+                                    <div class="mt-1 truncate font-mono text-xs text-slate-500" title="{{ $msg['message_id'] ?? $item['request_id'] }}">{{ $msg['message_id'] ?? $item['request_id'] }}</div>
+                                </td>
+                                <td class="max-w-xs px-4 py-4 align-top leading-relaxed break-words text-slate-800">
+                                    {{ \Illuminate\Support\Str::limit($msg['incoming_message'] ?? '—', 140) }}
+                                </td>
+                                <td class="max-w-sm px-4 py-4 align-top leading-relaxed break-words text-slate-600">
+                                    <p>{{ \Illuminate\Support\Str::limit($msg['reply_message'] ?? '—', 160) }}</p>
+                                    @if ($msg['error'])
+                                        <p class="mt-1.5 rounded-md bg-red-50 px-2 py-1 text-xs text-red-700">{{ \Illuminate\Support\Str::limit($msg['error'], 120) }}</p>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-4 text-right align-top tabular-nums">
+                                    <div class="font-medium text-slate-900">{{ $latency($msg['total_latency_ms']) }}</div>
+                                    <div class="mt-0.5 text-xs text-slate-500">MUSE {{ $latency($msg['muse_ms']) }} · Envío {{ $latency($msg['messenger_ms']) }}</div>
+                                </td>
+                                <td class="whitespace-nowrap px-5 py-4 text-right align-top">
+                                    <div class="inline-flex flex-col items-end gap-1.5">
+                                        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $itemStatusClasses }}">{{ $itemStatusLabel }}</span>
+                                        @if ($msg['escalated'] && ($msg['status'] ?? '') !== 'escalated')
+                                            <span class="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Humano</span>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
+
+    <section id="historial" class="{{ $surface }} scroll-mt-20 overflow-hidden">
+        <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+            <h2 class="text-base font-semibold text-slate-900">Historial de registros</h2>
+            <p class="mt-0.5 text-xs text-slate-500">Todos los reportes financieros y eventos de Messenger almacenados.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[54rem] border-collapse text-left text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th class="w-36 px-5 py-3">Recibido</th>
+                        <th class="w-28 px-4 py-3">Canal</th>
+                        <th class="px-4 py-3">Mes / Detalle</th>
+                        <th class="w-60 px-4 py-3">ID</th>
+                        <th class="w-32 px-4 py-3 text-right">Gastos</th>
+                        <th class="w-24 px-4 py-3 text-right">Salud</th>
+                        <th class="w-44 px-5 py-3 text-right">Estado</th>
+                    </tr>
                 </thead>
-                <tbody class="divide-y divide-white/[0.04]">
+                <tbody class="divide-y divide-slate-100">
                     @foreach ($history as $item)
                         @php($isCurrent = $item['row_id'] === $report['row_id'])
-                        <tr @class(['transition hover:bg-white/[0.04]', 'bg-indigo-500/[0.08] shadow-[inset_3px_0_0_#818cf8]' => $isCurrent])>
-                            <td class="px-5 py-4 tabular-nums text-slate-400">{{ $item['received_at'] }}</td>
-                            <td><a href="{{ route('dashboard', ['reporte' => $item['row_id']]) }}" class="font-semibold text-indigo-300 transition hover:text-indigo-200 hover:underline">{{ $item['month_label'] }}</a></td>
-                            <td class="font-mono text-xs text-slate-400">{{ $item['request_id'] }}</td>
-                            <td class="text-right tabular-nums text-white">{{ $money($item['expenses']) }}</td>
-                            <td class="text-right tabular-nums text-white">{{ $item['health'] ?? '—' }}</td>
-                            <td class="px-5 text-right">
-                                <span class="inline-flex flex-wrap justify-end gap-1.5">
-                                    <span @class(['rounded-full px-2.5 py-1 text-xs ring-1', 'bg-amber-400/10 text-amber-300 ring-amber-400/25' => $item['is_superseded'], 'bg-emerald-400/10 text-emerald-300 ring-emerald-400/25' => ! $item['is_superseded']])>{{ $item['is_superseded'] ? 'Reemplazada' : 'Vigente' }}</span>
+                        @php([$histDate, $histTime, $histRaw] = $formatDateParts($item['received_at']))
+                        <tr @class(['transition hover:bg-slate-50', 'bg-blue-50/50 shadow-[inset_3px_0_0_#2563eb]' => $isCurrent])>
+                            <td class="whitespace-nowrap px-5 py-3.5 tabular-nums" title="{{ $histRaw }}">
+                                <div class="font-medium text-slate-800">{{ $histDate }}</div>
+                                @if ($histTime)
+                                    <div class="text-xs text-slate-500">{{ $histTime }}</div>
+                                @endif
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-3.5">
+                                <span @class([
+                                    'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+                                    'bg-blue-50 text-blue-700 ring-blue-200' => $item['is_messenger'],
+                                    'bg-slate-100 text-slate-700 ring-slate-200' => ! $item['is_messenger'],
+                                ])>{{ $item['is_messenger'] ? 'Messenger' : 'Finanzas' }}</span>
+                            </td>
+                            <td class="px-4 py-3.5">
+                                <a href="{{ route('dashboard', ['reporte' => $item['row_id']]) }}" class="font-semibold text-blue-700 hover:text-blue-800 hover:underline">{{ $item['is_messenger'] ? ($item['holder'] ?? 'Messenger') : $item['month_label'] }}</a>
+                            </td>
+                            <td class="max-w-[15rem] truncate px-4 py-3.5 font-mono text-xs text-slate-500" title="{{ $item['request_id'] }}">{{ $item['request_id'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-800">{{ $item['is_messenger'] ? '—' : $money($item['expenses']) }}</td>
+                            <td class="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-800">{{ $item['is_messenger'] ? '—' : ($item['health'] ?? '—') }}</td>
+                            <td class="whitespace-nowrap px-5 py-3.5 text-right">
+                                <span class="inline-flex items-center justify-end gap-1.5">
+                                    @if ($item['is_messenger'])
+                                        @php([$histStatusLabel, $histStatusClasses] = $messengerStatus($item['messenger']['status'] ?? null))
+                                        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium {{ $histStatusClasses }}">{{ $histStatusLabel }}</span>
+                                    @else
+                                        <span @class([
+                                            'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+                                            'bg-amber-50 text-amber-800 ring-amber-200' => $item['is_superseded'],
+                                            'bg-emerald-50 text-emerald-700 ring-emerald-200' => ! $item['is_superseded'],
+                                        ])>{{ $item['is_superseded'] ? 'Reemplazada' : 'Vigente' }}</span>
+                                    @endif
                                     @if ($isCurrent)
-                                        <span class="rounded-full bg-indigo-400/15 px-2.5 py-1 text-xs text-indigo-200 ring-1 ring-indigo-400/30">viendo</span>
+                                        <span class="inline-flex items-center whitespace-nowrap rounded-full bg-slate-900 px-2 py-0.5 text-xs font-medium text-white">Viendo</span>
                                     @endif
                                 </span>
                             </td>
@@ -286,7 +538,9 @@
         </div>
     </section>
 
-    <script type="application/json" id="chart-data">{!! Illuminate\Support\Js::encode($charts) !!}</script>
+    @if ($charts !== null)
+        <script type="application/json" id="chart-data">{!! Illuminate\Support\Js::encode($charts) !!}</script>
+    @endif
 @endif
 </main>
 </body>

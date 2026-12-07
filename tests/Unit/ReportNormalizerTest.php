@@ -50,6 +50,73 @@ class ReportNormalizerTest extends TestCase
         $this->assertNull($months[1]['report']);
     }
 
+    public function test_messenger_reports_are_normalized_and_do_not_override_financial_months(): void
+    {
+        $reports = ReportNormalizer::normalize([
+            $this->row('fin-1', [
+                'request_id' => 'R1',
+                'fecha_reporte' => '2026-12-01',
+                'ingresos' => 30000,
+                'gastos_reales' => 12000,
+            ], '2026-12-01 10:00:00'),
+            $this->row('msg-1', [
+                'request_id' => 'messenger:m_abc123',
+                'canal' => 'messenger',
+                'fecha_reporte' => '2026-12-06',
+                'messenger' => [
+                    'sender_id' => 'psid_777',
+                    'message_id' => 'm_abc123',
+                    'incoming_message' => 'Hola MUSE',
+                    'reply_message' => 'Hola, ¿en qué te ayudo?',
+                    'status' => 'answered',
+                    'escalated' => false,
+                    'muse_ms' => 190,
+                    'messenger_ms' => 130,
+                ],
+            ], '2026-12-06 01:15:00'),
+        ]);
+
+        $messenger = $reports->firstWhere('row_id', 'msg-1');
+
+        $this->assertTrue($messenger['is_messenger']);
+        $this->assertSame('messenger', $messenger['channel']);
+        $this->assertSame('psid_777', $messenger['messenger']['sender_id']);
+        $this->assertSame('m_abc123', $messenger['messenger']['message_id']);
+        $this->assertSame(190, $messenger['messenger']['muse_ms']);
+        $this->assertSame(130, $messenger['messenger']['messenger_ms']);
+        $this->assertSame(320, $messenger['messenger']['total_latency_ms']);
+
+        $months = ReportNormalizer::months($reports);
+
+        $this->assertCount(1, $months);
+        $this->assertSame('fin-1', $months->first()['report']['row_id']);
+        $this->assertSame(30000, $months->first()['report']['income']);
+    }
+
+    public function test_double_encoded_utf8_mojibake_is_repaired_without_altering_valid_utf8(): void
+    {
+        $corrupted = mb_convert_encoding('Hola MUSE, ¿cuál es su horario de atención general?', 'UTF-8', 'ISO-8859-1');
+
+        $reports = ReportNormalizer::normalize([
+            $this->row('msg-mojibake', [
+                'request_id' => 'messenger:m_utf8_1',
+                'canal' => 'messenger',
+                'messenger' => [
+                    'sender_id' => 'psid_utf8',
+                    'message_id' => 'm_utf8_1',
+                    'incoming_message' => $corrupted,
+                    'reply_message' => '¡Hola! Atención de lunes a sábado.',
+                    'status' => 'answered',
+                ],
+            ], '2026-12-06 14:16:06'),
+        ]);
+
+        $messenger = $reports->first()['messenger'];
+
+        $this->assertSame('Hola MUSE, ¿cuál es su horario de atención general?', $messenger['incoming_message']);
+        $this->assertSame('¡Hola! Atención de lunes a sábado.', $messenger['reply_message']);
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */

@@ -8,33 +8,22 @@ if (source) {
     const data = JSON.parse(source.textContent);
     const money = (value) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(value);
 
-    Chart.defaults.color = '#94a3b8';
-    Chart.defaults.font.family = "'Instrument Sans', sans-serif";
-    Chart.defaults.animation.duration = 900;
-    Chart.defaults.animation.easing = 'easeOutQuart';
+    Chart.defaults.color = '#64748b';
+    Chart.defaults.font.family = "'Instrument Sans', ui-sans-serif, system-ui, sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.animation.duration = 450;
+    Chart.defaults.animation.easing = 'easeOutCubic';
     Object.assign(Chart.defaults.plugins.tooltip, {
-        backgroundColor: 'rgba(12, 15, 24, 0.95)',
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        backgroundColor: '#0f172a',
+        borderColor: '#1e293b',
         borderWidth: 1,
-        padding: 12,
-        cornerRadius: 12,
-        titleColor: '#ffffff',
-        bodyColor: '#cbd5e1',
-        boxPadding: 6,
+        padding: 10,
+        cornerRadius: 8,
+        titleColor: '#f8fafc',
+        bodyColor: '#e2e8f0',
+        boxPadding: 5,
         usePointStyle: true,
     });
-
-    const gradient = (top, bottom) => ({ chart }) => {
-        if (!chart.chartArea) {
-            return top;
-        }
-
-        const fill = chart.ctx.createLinearGradient(0, chart.chartArea.bottom, 0, chart.chartArea.top);
-        fill.addColorStop(0, bottom);
-        fill.addColorStop(1, top);
-
-        return fill;
-    };
 
     const bars = (id, labels, datasets) => {
         const canvas = document.getElementById(id);
@@ -47,22 +36,48 @@ if (source) {
             type: 'bar',
             data: {
                 labels,
-                datasets: datasets.map((set) => ({ borderRadius: 10, borderSkipped: 'bottom', maxBarThickness: 44, categoryPercentage: 0.7, barPercentage: 0.85, ...set })),
+                datasets: datasets.map((set) => ({
+                    borderRadius: 6,
+                    borderSkipped: 'bottom',
+                    maxBarThickness: 40,
+                    categoryPercentage: 0.68,
+                    barPercentage: 0.84,
+                    ...set,
+                })),
             },
             options: {
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { display: datasets.length > 1, align: 'end', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 18, color: '#cbd5e1' } },
-                    tooltip: { callbacks: { label: (item) => ` ${item.dataset.label}: ${money(item.raw)}` } },
+                    legend: {
+                        display: datasets.length > 1,
+                        align: 'end',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 8,
+                            boxHeight: 8,
+                            padding: 16,
+                            color: '#334155',
+                        },
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (item) => ` ${item.dataset.label}: ${money(item.raw)}`,
+                        },
+                    },
                 },
                 scales: {
-                    x: { grid: { display: false }, border: { display: false }, ticks: { padding: 8 } },
+                    x: {
+                        grid: { display: false },
+                        border: { color: '#e2e8f0' },
+                        ticks: { padding: 8, color: '#475569' },
+                    },
                     y: {
                         beginAtZero: true,
-                        border: { display: false, dash: [4, 6] },
-                        grid: { color: 'rgba(255, 255, 255, 0.06)' },
-                        ticks: { callback: money, padding: 10, maxTicksLimit: 6 },
+                        border: { display: false },
+                        grid: { color: '#f1f5f9' },
+                        ticks: { callback: money, padding: 10, maxTicksLimit: 6, color: '#64748b' },
                     },
                 },
             },
@@ -70,12 +85,29 @@ if (source) {
     };
 
     bars('weeks-chart', data.weeks.map((_, index) => `Semana ${index + 1}`), [
-        { label: 'Gasto', data: data.weeks, backgroundColor: gradient('#5aa9ff', 'rgba(57, 135, 229, 0.35)'), hoverBackgroundColor: gradient('#8cc4ff', 'rgba(57, 135, 229, 0.3)') },
+        {
+            label: 'Gasto',
+            data: data.weeks,
+            backgroundColor: '#2563eb',
+            hoverBackgroundColor: '#1d4ed8',
+        },
     ]);
 
     bars('months-chart', data.months.labels, [
-        { label: 'Ingresos', data: data.months.income, backgroundColor: gradient('#5aa9ff', 'rgba(57, 135, 229, 0.55)'), pointStyle: 'circle' },
-        { label: 'Gastos', data: data.months.expenses, backgroundColor: gradient('#f0703a', 'rgba(217, 89, 38, 0.45)'), pointStyle: 'circle' },
+        {
+            label: 'Ingresos',
+            data: data.months.income,
+            backgroundColor: '#2563eb',
+            hoverBackgroundColor: '#1d4ed8',
+            pointStyle: 'circle',
+        },
+        {
+            label: 'Gastos',
+            data: data.months.expenses,
+            backgroundColor: '#94a3b8',
+            hoverBackgroundColor: '#64748b',
+            pointStyle: 'circle',
+        },
     ]);
 
     const categories = document.getElementById('categories-chart');
@@ -85,12 +117,18 @@ if (source) {
             type: 'doughnut',
             data: {
                 labels: data.categories.labels,
-                datasets: [{ data: data.categories.values, backgroundColor: data.categories.colors, borderWidth: 0, borderRadius: 6, spacing: 3, hoverOffset: 10 }],
+                datasets: [{
+                    data: data.categories.values,
+                    backgroundColor: data.categories.colors,
+                    borderWidth: 2,
+                    borderColor: '#ffffff',
+                    hoverOffset: 6,
+                }],
             },
             options: {
                 maintainAspectRatio: false,
-                cutout: '72%',
-                layout: { padding: 10 },
+                cutout: '70%',
+                layout: { padding: 8 },
                 plugins: {
                     legend: { display: false },
                     tooltip: { callbacks: { label: (item) => ` ${money(item.raw)}` } },

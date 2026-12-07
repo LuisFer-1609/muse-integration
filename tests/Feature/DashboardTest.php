@@ -130,7 +130,50 @@ class DashboardTest extends TestCase
             ->assertViewHas('report', null)
             ->assertSee('Todavía no hay reportes financieros para mostrar.')
             ->assertSee('Ver mensajes de Messenger')
+            ->assertSee('Finanzas, Messenger y Gestión de Bugs')
+            ->assertSee('Gestión de Bugs')
+            ->assertSee('vista=github-qa')
             ->assertDontSee('psid_only_1');
+    }
+
+    public function test_dashboard_switches_to_github_qa_tab_with_kpis_issues_and_whatsapp_console(): void
+    {
+        $this->fakeRows([
+            ['id' => 'fin-1', 'created_at' => '2026-12-05 00:00:00', 'data' => json_encode(['request_id' => 'R2', 'mes' => 'Diciembre 2026'])],
+        ]);
+
+        $response = $this->withoutVite()->get('/dashboard?vista=github-qa')
+            ->assertOk()
+            ->assertViewHas('activeSection', 'github-qa')
+            ->assertViewHas('report', null)
+            ->assertSee('Finanzas, Messenger y Gestión de Bugs')
+            ->assertSee('AUTOMATIZACIÓN MUSE · GITHUB INTEGRATION')
+            ->assertSee('Triaje de Bugs · muse-integration')
+            ->assertSee('LuisFer-1609/muse-integration')
+            ->assertSee('WhatsApp → GitHub')
+            ->assertSee('Webhook / API Activa')
+            ->assertSee('Probar Comando WhatsApp')
+            ->assertSee('Bugs Abiertos')
+            ->assertSee('Críticos / Altos')
+            ->assertSee('Duplicados Evitados')
+            ->assertSee('Resueltos Hoy')
+            ->assertSee('https://github.com/LuisFer-1609/muse-integration/issues')
+            ->assertSee('Pasos para reproducir')
+            ->assertSee('Resultado obtenido')
+            ->assertSee('Resultado esperado')
+            ->assertSee('BUG DIRECTO:')
+            ->assertSee('CERRAR BUG #103')
+            ->assertSee('ESTATUS BUGS')
+            ->assertDontSee('Historial de reportes financieros')
+            ->assertDontSee('Interacciones Messenger · MUSE');
+
+        preg_match('#<script type="application/json" id="github-qa-data">(.*?)</script>#s', $response->getContent(), $matches);
+        $payload = json_decode($matches[1] ?? '', true);
+
+        $this->assertIsArray($payload);
+        $this->assertSame('LuisFer-1609/muse-integration', $payload['repository']);
+        $this->assertSame('https://api.github.com/repos/LuisFer-1609/muse-integration/issues', $payload['issues_api_url']);
+        $this->assertGreaterThan(0, $payload['summary']['open']);
     }
 
     /**

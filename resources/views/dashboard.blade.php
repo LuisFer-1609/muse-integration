@@ -3,6 +3,13 @@
     $surface = 'rounded-2xl border border-slate-200/90 bg-white shadow-xs';
     $card = $surface.' p-5 sm:p-6';
     $isMessengerSection = $activeSection === 'mensajes';
+    $isGithubQaSection = $activeSection === 'github-qa';
+    $isFinancialSection = ! $isMessengerSection && ! $isGithubQaSection;
+    $pageTitle = match ($activeSection) {
+        'mensajes' => 'Mensajes (Messenger)',
+        'github-qa' => 'Gestión de Bugs',
+        default => 'Finanzas',
+    };
     $cardLabels = [
         'consumo_bbva_8834' => 'Consumo BBVA *8834',
         'pagos_a_bbva' => 'Pagos a BBVA',
@@ -60,7 +67,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>MUSE · {{ $isMessengerSection ? 'Mensajes (Messenger)' : 'Finanzas' }}</title>
+    <title>MUSE · {{ $pageTitle }}</title>
     @fonts
     @vite(['resources/css/app.css', 'resources/js/dashboard.js'])
 </head>
@@ -72,7 +79,7 @@
             <span class="grid size-9 place-items-center rounded-lg bg-slate-900 text-sm font-semibold tracking-tight text-white">M</span>
             <div class="leading-tight">
                 <span class="block text-sm font-semibold text-slate-900">MUSE</span>
-                <span class="block text-xs text-slate-500">Finanzas y Messenger</span>
+                <span class="block text-xs text-slate-500">Finanzas, Messenger y Gestión de Bugs</span>
             </div>
         </a>
 
@@ -81,11 +88,11 @@
                 <a
                     href="{{ route('dashboard') }}"
                     role="tab"
-                    aria-selected="{{ $isMessengerSection ? 'false' : 'true' }}"
+                    aria-selected="{{ $isFinancialSection ? 'true' : 'false' }}"
                     @class([
                         'rounded-lg px-3.5 py-1.5 font-medium transition',
-                        'bg-white text-slate-900 shadow-xs' => ! $isMessengerSection,
-                        'text-slate-600 hover:text-slate-900' => $isMessengerSection,
+                        'bg-white text-slate-900 shadow-xs' => $isFinancialSection,
+                        'text-slate-600 hover:text-slate-900' => ! $isFinancialSection,
                     ])
                 >Finanzas</a>
                 <a
@@ -105,9 +112,26 @@
                         'bg-slate-200/80 text-slate-700' => ! $isMessengerSection,
                     ])>{{ $messengerSummary['total'] }}</span>
                 </a>
+                <a
+                    href="{{ route('dashboard', ['vista' => 'github-qa']) }}"
+                    role="tab"
+                    aria-selected="{{ $isGithubQaSection ? 'true' : 'false' }}"
+                    @class([
+                        'inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition',
+                        'bg-white text-slate-900 shadow-xs' => $isGithubQaSection,
+                        'text-slate-600 hover:text-slate-900' => ! $isGithubQaSection,
+                    ])
+                >
+                    <span>Gestión de Bugs</span>
+                    <span id="nav-github-qa-badge" @class([
+                        'rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums',
+                        'bg-blue-50 text-blue-700' => $isGithubQaSection,
+                        'bg-slate-200/80 text-slate-700' => ! $isGithubQaSection,
+                    ])>{{ $githubQa['summary']['open'] }}</span>
+                </a>
             </div>
 
-            @if (! $isMessengerSection && $report !== null)
+            @if ($isFinancialSection && $report !== null)
                 <a href="#historial" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900">Historial</a>
                 @if ($report['pdf_url'])
                     <a href="{{ $report['pdf_url'] }}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-slate-900 px-3.5 py-1.5 font-medium text-white transition hover:bg-slate-800">Ver PDF</a>
@@ -306,6 +330,8 @@
             </div>
         </section>
     @endif
+@elseif ($isGithubQaSection)
+    @include('partials.github-qa')
 @else
     @if ($report === null)
         <section class="{{ $card }} py-16 text-center">

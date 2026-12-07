@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\ReportNormalizer;
+use App\Services\GitHubQa\GitHubQaDataProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -19,6 +20,8 @@ class DashboardController extends Controller
         'Transporte' => '#4f46e5',
         'Compras' => '#475569',
     ];
+
+    public function __construct(public GitHubQaDataProvider $githubQaProvider) {}
 
     public function __invoke(Request $request): View
     {
@@ -45,6 +48,9 @@ class DashboardController extends Controller
         } elseif ($requestedSection === 'mensajes') {
             $activeSection = 'mensajes';
             $selected = $messengerReports->first();
+        } elseif (in_array($requestedSection, ['github-qa', 'github_qa', 'github', 'qa'], true)) {
+            $activeSection = 'github-qa';
+            $selected = null;
         } else {
             $activeSection = 'finanzas';
             $selected = $financialReports->last();
@@ -67,6 +73,7 @@ class DashboardController extends Controller
             'history' => $financialReports->reverse()->values(),
             'months' => $months,
             'colors' => self::CATEGORY_COLORS,
+            'githubQa' => $this->githubQaProvider->snapshot(),
             'charts' => ! $hasFinancialCharts ? null : [
                 'weeks' => $selected['weeks'],
                 'categories' => [

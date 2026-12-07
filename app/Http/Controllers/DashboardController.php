@@ -36,16 +36,25 @@ class DashboardController extends Controller
             ->reverse()
             ->values();
 
-        $selected = $request->filled('reporte')
-            ? $reports->firstWhere('row_id', $request->query('reporte'))
-            : ($financialReports->last() ?? $reports->last());
+        $requestedSection = strtolower((string) $request->query('vista', ''));
 
-        abort_if($request->filled('reporte') && $selected === null, 404);
+        if ($request->filled('reporte')) {
+            $selected = $reports->firstWhere('row_id', $request->query('reporte'));
+            abort_if($selected === null, 404);
+            $activeSection = $selected['is_messenger'] ? 'mensajes' : 'finanzas';
+        } elseif ($requestedSection === 'mensajes') {
+            $activeSection = 'mensajes';
+            $selected = $messengerReports->first();
+        } else {
+            $activeSection = 'finanzas';
+            $selected = $financialReports->last();
+        }
 
         $months = ReportNormalizer::months($reports);
-        $hasFinancialCharts = $selected !== null && ! $selected['is_messenger'];
+        $hasFinancialCharts = $activeSection === 'finanzas' && $selected !== null && ! $selected['is_messenger'];
 
         return view('dashboard', [
+            'activeSection' => $activeSection,
             'report' => $selected,
             'latestFinancialReport' => $financialReports->last(),
             'messengerReports' => $messengerReports,
@@ -55,7 +64,7 @@ class DashboardController extends Controller
                 'escalated' => $messengerReports->filter(fn (array $report): bool => (bool) ($report['messenger']['escalated'] ?? false))->count(),
                 'errors' => $messengerReports->filter(fn (array $report): bool => ! empty($report['messenger']['error']) || in_array($report['messenger']['status'] ?? '', ['muse_error', 'delivery_error', 'failed'], true))->count(),
             ],
-            'history' => $reports->reverse()->values(),
+            'history' => $financialReports->reverse()->values(),
             'months' => $months,
             'colors' => self::CATEGORY_COLORS,
             'charts' => ! $hasFinancialCharts ? null : [

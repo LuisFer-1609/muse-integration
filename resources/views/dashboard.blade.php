@@ -2,6 +2,7 @@
     $money = fn ($value): string => $value === null ? 'No disponible' : ($value < 0 ? '-' : '').'$'.number_format(abs($value), 2);
     $surface = 'rounded-2xl border border-slate-200/90 bg-white shadow-xs';
     $card = $surface.' p-5 sm:p-6';
+    $isMessengerSection = $activeSection === 'mensajes';
     $cardLabels = [
         'consumo_bbva_8834' => 'Consumo BBVA *8834',
         'pagos_a_bbva' => 'Pagos a BBVA',
@@ -59,7 +60,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>MUSE · Panel de control</title>
+    <title>MUSE · {{ $isMessengerSection ? 'Mensajes (Messenger)' : 'Finanzas' }}</title>
     @fonts
     @vite(['resources/css/app.css', 'resources/js/dashboard.js'])
 </head>
@@ -71,136 +72,254 @@
             <span class="grid size-9 place-items-center rounded-lg bg-slate-900 text-sm font-semibold tracking-tight text-white">M</span>
             <div class="leading-tight">
                 <span class="block text-sm font-semibold text-slate-900">MUSE</span>
-                <span class="block text-xs text-slate-500">Reportes y Messenger</span>
+                <span class="block text-xs text-slate-500">Finanzas y Messenger</span>
             </div>
         </a>
 
-        @if ($report !== null)
-            <div class="flex flex-wrap items-center gap-2 text-sm">
-                @if ($report['is_messenger'] && $latestFinancialReport)
-                    <a href="{{ route('dashboard', ['reporte' => $latestFinancialReport['row_id']]) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900">Finanzas</a>
-                @endif
-                @if ($messengerReports->isNotEmpty())
-                    <a href="#messenger-interacciones" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900">
-                        <span>Messenger</span>
-                        <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600">{{ $messengerSummary['total'] }}</span>
-                    </a>
-                @endif
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+            <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1" role="tablist" aria-label="Secciones del panel">
+                <a
+                    href="{{ route('dashboard') }}"
+                    role="tab"
+                    aria-selected="{{ $isMessengerSection ? 'false' : 'true' }}"
+                    @class([
+                        'rounded-lg px-3.5 py-1.5 font-medium transition',
+                        'bg-white text-slate-900 shadow-xs' => ! $isMessengerSection,
+                        'text-slate-600 hover:text-slate-900' => $isMessengerSection,
+                    ])
+                >Finanzas</a>
+                <a
+                    href="{{ route('dashboard', ['vista' => 'mensajes']) }}"
+                    role="tab"
+                    aria-selected="{{ $isMessengerSection ? 'true' : 'false' }}"
+                    @class([
+                        'inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition',
+                        'bg-white text-slate-900 shadow-xs' => $isMessengerSection,
+                        'text-slate-600 hover:text-slate-900' => ! $isMessengerSection,
+                    ])
+                >
+                    <span>Mensajes (Messenger)</span>
+                    <span @class([
+                        'rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums',
+                        'bg-blue-50 text-blue-700' => $isMessengerSection,
+                        'bg-slate-200/80 text-slate-700' => ! $isMessengerSection,
+                    ])>{{ $messengerSummary['total'] }}</span>
+                </a>
+            </div>
+
+            @if (! $isMessengerSection && $report !== null)
                 <a href="#historial" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900">Historial</a>
-                @if (! $report['is_messenger'] && $report['pdf_url'])
+                @if ($report['pdf_url'])
                     <a href="{{ $report['pdf_url'] }}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-slate-900 px-3.5 py-1.5 font-medium text-white transition hover:bg-slate-800">Ver PDF</a>
                 @endif
-            </div>
-        @endif
+            @endif
+        </div>
     </div>
 </nav>
 
 <main class="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
-@if ($report === null)
-    <section class="{{ $card }} py-16 text-center">
-        <div class="mx-auto grid size-12 place-items-center rounded-xl bg-slate-900 text-base font-semibold text-white">M</div>
-        <h1 class="mt-4 text-xl font-semibold text-slate-900">MUSE Finanzas y Messenger</h1>
-        <p class="mt-1.5 text-sm text-slate-500">Todavía no hay reportes registrados para mostrar.</p>
+@if ($isMessengerSection)
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div class="min-w-0">
+            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Integración Facebook Messenger · MUSE</p>
+            <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Mensajes e interacciones</h1>
+            <p class="mt-1 text-sm text-slate-500">Conversaciones recibidas vía webhook, guardrails aplicados y trazabilidad persistida en <code class="font-mono text-xs text-slate-600">/api/reportes</code>.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+            <a href="{{ route('dashboard') }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900">← Volver a Finanzas</a>
+        </div>
+    </header>
+
+    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <article class="{{ $card }}">
+            <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Total mensajes</h2>
+            <p class="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{{ $messengerSummary['total'] }}</p>
+        </article>
+        <article class="{{ $card }}">
+            <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Respondidas</h2>
+            <p class="mt-2 text-2xl font-semibold tabular-nums text-emerald-700">{{ $messengerSummary['answered'] }}</p>
+        </article>
+        <article class="{{ $card }}">
+            <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Escaladas a humano</h2>
+            <p class="mt-2 text-2xl font-semibold tabular-nums text-amber-700">{{ $messengerSummary['escalated'] }}</p>
+        </article>
+        <article class="{{ $card }}">
+            <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Con error</h2>
+            <p class="mt-2 text-2xl font-semibold tabular-nums text-red-700">{{ $messengerSummary['errors'] }}</p>
+        </article>
     </section>
-@else
-    @if ($report['is_messenger'])
+
+    @if ($report === null)
+        <section class="{{ $card }} py-14 text-center">
+            <h2 class="text-base font-semibold text-slate-900">Todavía no hay mensajes de Messenger</h2>
+            <p class="mt-1.5 text-sm text-slate-500">Cuando lleguen mensajes desde Facebook Messenger, aparecerán aquí con su respuesta de MUSE, estado, escalamiento y latencias.</p>
+            <div class="mt-5">
+                <a href="{{ route('dashboard') }}" class="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800">Volver a Finanzas</a>
+            </div>
+        </section>
+    @else
         @php($messenger = $report['messenger'])
         @php([$statusLabel, $statusClasses] = $messengerStatus($messenger['status'] ?? null))
         @php([$processedDate, $processedTime, $processedRaw] = $formatDateParts($messenger['processed_at'] ?? $report['received_at']))
         @php([$eventDate, $eventTime] = $formatDateParts($messenger['event_timestamp'] ?? null))
 
-        <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div class="min-w-0">
-                <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Detalle de interacción · Facebook Messenger</p>
-                <div class="mt-1 flex flex-wrap items-center gap-3">
-                    <h1 class="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $messenger['sender_id'] ?? 'Remitente desconocido' }}</h1>
-                    <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $statusClasses }}">{{ $statusLabel }}</span>
-                    @if ($messenger['escalated'] && ($messenger['status'] ?? '') !== 'escalated')
-                        <span class="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Escalado a humano</span>
-                    @endif
-                </div>
-                <p class="mt-2 truncate font-mono text-xs text-slate-500" title="{{ $report['request_id'] }}">
-                    ID: {{ $messenger['message_id'] ?? $report['request_id'] }}
-                </p>
-            </div>
-        </header>
-
-        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <article class="{{ $card }}">
-                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Estado</h2>
-                <p class="mt-2 text-xl font-semibold text-slate-900">{{ $statusLabel }}</p>
-                <p class="mt-1.5 text-xs text-slate-500">MUSE: <span class="font-medium text-slate-700">{{ $messenger['muse_status'] ?? '—' }}</span> · Envío: <span class="font-medium text-slate-700">{{ $messenger['delivery_status'] ?? '—' }}</span></p>
-            </article>
-            <article class="{{ $card }}">
-                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Escalamiento</h2>
-                <p class="mt-2 text-xl font-semibold {{ $messenger['escalated'] ? 'text-amber-700' : 'text-emerald-700' }}">{{ $messenger['escalated'] ? 'Requerido (Humano)' : 'Automático' }}</p>
-                <p class="mt-1.5 text-xs text-slate-500">{{ $reasonLabels[$messenger['escalation_reason'] ?? ''] ?? ($messenger['escalation_reason'] ?: 'Resuelto directamente por MUSE') }}</p>
-            </article>
-            <article class="{{ $card }}">
-                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Latencia total</h2>
-                <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900">{{ $latency($messenger['total_latency_ms']) }}</p>
-                <p class="mt-1.5 whitespace-nowrap text-xs tabular-nums text-slate-500">MUSE {{ $latency($messenger['muse_ms']) }} · Envío {{ $latency($messenger['messenger_ms']) }}</p>
-            </article>
-            <article class="{{ $card }}">
-                <h2 class="text-xs font-medium uppercase tracking-wider text-slate-500">Procesado</h2>
-                <p class="mt-2 text-xl font-semibold tabular-nums text-slate-900" title="{{ $processedRaw }}">{{ $processedDate }}</p>
-                <p class="mt-1.5 text-xs tabular-nums text-slate-500">{{ $processedTime }}@if ($eventTime) · Evento {{ $eventTime }}@endif</p>
-            </article>
-        </section>
-
-        <section class="grid gap-5 lg:grid-cols-2">
-            <article class="{{ $card }} flex flex-col justify-between gap-5">
-                <div>
-                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
-                        <div>
-                            <h2 class="text-sm font-semibold text-slate-900">Mensaje entrante</h2>
-                            <p class="text-xs text-slate-500">Recibido desde Messenger · PSID {{ $messenger['sender_id'] ?? '—' }}</p>
-                        </div>
-                        <span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">Usuario</span>
+        <section class="{{ $card }} space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+                <div class="min-w-0">
+                    <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Detalle seleccionado</p>
+                    <div class="mt-1 flex flex-wrap items-center gap-2.5">
+                        <h2 class="text-lg font-semibold text-slate-900">{{ $messenger['sender_id'] ?? 'Remitente desconocido' }}</h2>
+                        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium {{ $statusClasses }}">{{ $statusLabel }}</span>
+                        @if ($messenger['escalated'] && ($messenger['status'] ?? '') !== 'escalated')
+                            <span class="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Escalado a humano</span>
+                        @endif
                     </div>
-                    <div class="mt-4 rounded-xl border border-slate-200/80 bg-slate-50 p-4 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800">{{ $messenger['incoming_message'] ?? 'Sin contenido registrado.' }}</div>
+                    <p class="mt-1 truncate font-mono text-xs text-slate-500" title="{{ $report['request_id'] }}">ID: {{ $messenger['message_id'] ?? $report['request_id'] }}</p>
                 </div>
-                <dl class="grid gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-2">
-                    <div class="min-w-0">
-                        <dt class="text-slate-500">Message ID</dt>
-                        <dd class="mt-0.5 truncate font-mono text-slate-700" title="{{ $messenger['message_id'] ?? '' }}">{{ $messenger['message_id'] ?? '—' }}</dd>
+                <dl class="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                    <div>
+                        <dt class="text-slate-500">Latencia</dt>
+                        <dd class="mt-0.5 whitespace-nowrap font-semibold tabular-nums text-slate-900">{{ $latency($messenger['total_latency_ms']) }} <span class="font-normal text-slate-500">(MUSE {{ $latency($messenger['muse_ms']) }} · Envío {{ $latency($messenger['messenger_ms']) }})</span></dd>
                     </div>
-                    <div class="min-w-0">
-                        <dt class="text-slate-500">Página receptora</dt>
-                        <dd class="mt-0.5 truncate font-mono text-slate-700" title="{{ $messenger['recipient_id'] ?? '' }}">{{ $messenger['recipient_id'] ?? '—' }}</dd>
+                    <div title="{{ $processedRaw }}">
+                        <dt class="text-slate-500">Procesado</dt>
+                        <dd class="mt-0.5 whitespace-nowrap font-medium tabular-nums text-slate-800">{{ $processedDate }} · {{ $processedTime }}</dd>
                     </div>
                 </dl>
-            </article>
+            </div>
 
-            <article class="{{ $card }} flex flex-col justify-between gap-5">
-                <div>
-                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
-                        <div>
-                            <h2 class="text-sm font-semibold text-slate-900">Respuesta de MUSE</h2>
-                            <p class="text-xs text-slate-500">{{ $messenger['reply_message_id'] ? 'Reply MID: '.$messenger['reply_message_id'] : 'Respuesta procesada con guardrails' }}</p>
+            <div class="grid gap-5 lg:grid-cols-2">
+                <div class="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-sm font-semibold text-slate-900">Mensaje entrante</h3>
+                            <span class="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">Usuario</span>
                         </div>
-                        <span class="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">MUSE</span>
+                        <p class="mt-3 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800">{{ $messenger['incoming_message'] ?? 'Sin contenido registrado.' }}</p>
                     </div>
-                    <div class="mt-4 rounded-xl border border-slate-200/80 bg-white p-4 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800">{{ $messenger['reply_message'] ?? 'Sin respuesta registrada.' }}</div>
-
-                    @if ($messenger['error'])
-                        <div class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-relaxed text-red-800">
-                            <span class="font-semibold">Error registrado:</span> {{ $messenger['error'] }}
+                    <dl class="grid gap-3 border-t border-slate-200/70 pt-3 text-xs sm:grid-cols-2">
+                        <div class="min-w-0">
+                            <dt class="text-slate-500">Message ID</dt>
+                            <dd class="mt-0.5 truncate font-mono text-slate-700" title="{{ $messenger['message_id'] ?? '' }}">{{ $messenger['message_id'] ?? '—' }}</dd>
                         </div>
-                    @endif
+                        <div class="min-w-0">
+                            <dt class="text-slate-500">Página receptora</dt>
+                            <dd class="mt-0.5 truncate font-mono text-slate-700" title="{{ $messenger['recipient_id'] ?? '' }}">{{ $messenger['recipient_id'] ?? '—' }}</dd>
+                        </div>
+                    </dl>
                 </div>
 
-                @if (! empty($messenger['guardrail_flags']))
-                    <div class="border-t border-slate-100 pt-4">
-                        <p class="text-xs font-medium text-slate-500">Reglas aplicadas</p>
-                        <div class="mt-2 flex flex-wrap gap-2">
-                            @foreach ($messenger['guardrail_flags'] as $flag)
-                                <span class="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" title="{{ $flag }}">{{ $guardrailLabels[$flag] ?? $flag }}</span>
-                            @endforeach
+                <div class="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/80 bg-white p-4">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-sm font-semibold text-slate-900">Respuesta de MUSE</h3>
+                            <span class="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-200">MUSE</span>
                         </div>
+                        <p class="mt-3 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-800">{{ $messenger['reply_message'] ?? 'Sin respuesta registrada.' }}</p>
+
+                        @if ($messenger['error'])
+                            <div class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-800">
+                                <span class="font-semibold">Error registrado:</span> {{ $messenger['error'] }}
+                            </div>
+                        @endif
                     </div>
-                @endif
-            </article>
+
+                    <div class="space-y-2 border-t border-slate-100 pt-3 text-xs">
+                        <p class="text-slate-500">
+                            <span class="font-medium text-slate-700">Escalamiento:</span>
+                            {{ $messenger['escalated'] ? ($reasonLabels[$messenger['escalation_reason'] ?? ''] ?? ($messenger['escalation_reason'] ?: 'Canalizado a un agente humano')) : 'No requerido (resuelto por MUSE)' }}
+                        </p>
+                        @if (! empty($messenger['guardrail_flags']))
+                            <div class="flex flex-wrap gap-1.5 pt-1">
+                                @foreach ($messenger['guardrail_flags'] as $flag)
+                                    <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" title="{{ $flag }}">{{ $guardrailLabels[$flag] ?? $flag }}</span>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="messenger-interacciones" class="{{ $surface }} overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-900">Interacciones Messenger · MUSE</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">Haz clic en cualquier remitente para ver el detalle completo arriba.</p>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[64rem] border-collapse text-left text-sm">
+                    <thead class="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th class="w-36 px-5 py-3">Fecha</th>
+                            <th class="w-52 px-4 py-3">Remitente / ID</th>
+                            <th class="px-4 py-3">Mensaje entrante</th>
+                            <th class="px-4 py-3">Respuesta MUSE</th>
+                            <th class="w-44 px-4 py-3 text-right">Latencia</th>
+                            <th class="w-44 px-5 py-3 text-right">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($messengerReports as $item)
+                            @php($msg = $item['messenger'])
+                            @php([$itemStatusLabel, $itemStatusClasses] = $messengerStatus($msg['status'] ?? null))
+                            @php($isCurrentMsg = $item['row_id'] === $report['row_id'])
+                            @php([$rowDate, $rowTime, $rowRawDate] = $formatDateParts($msg['event_timestamp'] ?? $item['received_at']))
+                            <tr @class(['transition hover:bg-slate-50', 'bg-blue-50/50 shadow-[inset_3px_0_0_#2563eb]' => $isCurrentMsg])>
+                                <td class="whitespace-nowrap px-5 py-4 align-top tabular-nums" title="{{ $rowRawDate }}">
+                                    <div class="font-medium text-slate-800">{{ $rowDate }}</div>
+                                    @if ($rowTime)
+                                        <div class="mt-0.5 text-xs text-slate-500">{{ $rowTime }}</div>
+                                    @endif
+                                </td>
+                                <td class="max-w-[13rem] px-4 py-4 align-top">
+                                    <a href="{{ route('dashboard', ['reporte' => $item['row_id']]) }}" class="block truncate font-semibold text-blue-700 hover:text-blue-800 hover:underline" title="{{ $msg['sender_id'] ?? '' }}">{{ $msg['sender_id'] ?? 'Desconocido' }}</a>
+                                    <div class="mt-1 truncate font-mono text-xs text-slate-500" title="{{ $msg['message_id'] ?? $item['request_id'] }}">{{ $msg['message_id'] ?? $item['request_id'] }}</div>
+                                </td>
+                                <td class="max-w-xs px-4 py-4 align-top leading-relaxed break-words text-slate-800">
+                                    {{ \Illuminate\Support\Str::limit($msg['incoming_message'] ?? '—', 140) }}
+                                </td>
+                                <td class="max-w-sm px-4 py-4 align-top leading-relaxed break-words text-slate-600">
+                                    <p>{{ \Illuminate\Support\Str::limit($msg['reply_message'] ?? '—', 160) }}</p>
+                                    @if ($msg['error'])
+                                        <p class="mt-1.5 rounded-md bg-red-50 px-2 py-1 text-xs text-red-700">{{ \Illuminate\Support\Str::limit($msg['error'], 120) }}</p>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-4 text-right align-top tabular-nums">
+                                    <div class="font-medium text-slate-900">{{ $latency($msg['total_latency_ms']) }}</div>
+                                    <div class="mt-0.5 text-xs text-slate-500">MUSE {{ $latency($msg['muse_ms']) }} · Envío {{ $latency($msg['messenger_ms']) }}</div>
+                                </td>
+                                <td class="whitespace-nowrap px-5 py-4 text-right align-top">
+                                    <div class="inline-flex flex-col items-end gap-1.5">
+                                        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $itemStatusClasses }}">{{ $itemStatusLabel }}</span>
+                                        @if ($msg['escalated'] && ($msg['status'] ?? '') !== 'escalated')
+                                            <span class="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Humano</span>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
+@else
+    @if ($report === null)
+        <section class="{{ $card }} py-16 text-center">
+            <div class="mx-auto grid size-12 place-items-center rounded-xl bg-slate-900 text-base font-semibold text-white">M</div>
+            <h1 class="mt-4 text-xl font-semibold text-slate-900">MUSE Finanzas</h1>
+            <p class="mt-1.5 text-sm text-slate-500">Todavía no hay reportes financieros para mostrar.</p>
+            @if ($messengerSummary['total'] > 0)
+                <div class="mt-6">
+                    <a href="{{ route('dashboard', ['vista' => 'mensajes']) }}" class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800">
+                        <span>Ver mensajes de Messenger</span>
+                        <span class="rounded-md bg-white/15 px-1.5 py-0.5 text-xs font-semibold tabular-nums">{{ $messengerSummary['total'] }}</span>
+                    </a>
+                </div>
+            @endif
         </section>
     @else
         <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -218,6 +337,12 @@
                     @endforeach
                 </div>
             </div>
+            @if ($messengerSummary['total'] > 0)
+                <a href="{{ route('dashboard', ['vista' => 'mensajes']) }}" class="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 sm:self-end">
+                    <span>Ver mensajes</span>
+                    <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">{{ $messengerSummary['total'] }}</span>
+                </a>
+            @endif
         </header>
 
         <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -397,72 +522,52 @@
                 <p><span class="font-semibold text-slate-900">Nota:</span> {{ $report['note'] }}</p>
             </aside>
         @endif
-    @endif
 
-    @if ($messengerReports->isNotEmpty())
-        <section id="messenger-interacciones" class="{{ $surface }} scroll-mt-20 overflow-hidden">
-            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900">Interacciones Messenger · MUSE</h2>
-                    <p class="mt-0.5 text-xs text-slate-500">Conversaciones recibidas vía webhook y persistidas en <code class="font-mono text-slate-600">/api/reportes</code>.</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
-                    <span class="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 ring-1 ring-inset ring-slate-200">Total: {{ $messengerSummary['total'] }}</span>
-                    <span class="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 ring-1 ring-inset ring-emerald-200">Respondidas: {{ $messengerSummary['answered'] }}</span>
-                    <span class="whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-amber-800 ring-1 ring-inset ring-amber-200">Escaladas: {{ $messengerSummary['escalated'] }}</span>
-                    <span class="whitespace-nowrap rounded-full bg-red-50 px-2.5 py-1 text-red-700 ring-1 ring-inset ring-red-200">Errores: {{ $messengerSummary['errors'] }}</span>
-                </div>
+        <section id="historial" class="{{ $surface }} scroll-mt-20 overflow-hidden">
+            <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+                <h2 class="text-base font-semibold text-slate-900">Historial de reportes financieros</h2>
+                <p class="mt-0.5 text-xs text-slate-500">Versiones recibidas y vigentes por periodo.</p>
             </div>
-
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[64rem] border-collapse text-left text-sm">
+                <table class="w-full min-w-[46rem] border-collapse text-left text-sm">
                     <thead class="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
                         <tr>
-                            <th class="w-36 px-5 py-3">Fecha</th>
-                            <th class="w-52 px-4 py-3">Remitente / ID</th>
-                            <th class="px-4 py-3">Mensaje entrante</th>
-                            <th class="px-4 py-3">Respuesta MUSE</th>
-                            <th class="w-44 px-4 py-3 text-right">Latencia</th>
+                            <th class="w-36 px-5 py-3">Recibido</th>
+                            <th class="px-4 py-3">Mes</th>
+                            <th class="w-60 px-4 py-3">ID</th>
+                            <th class="w-32 px-4 py-3 text-right">Gastos</th>
+                            <th class="w-24 px-4 py-3 text-right">Salud</th>
                             <th class="w-44 px-5 py-3 text-right">Estado</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @foreach ($messengerReports as $item)
-                            @php($msg = $item['messenger'])
-                            @php([$itemStatusLabel, $itemStatusClasses] = $messengerStatus($msg['status'] ?? null))
-                            @php($isCurrentMsg = $item['row_id'] === $report['row_id'])
-                            @php([$rowDate, $rowTime, $rowRawDate] = $formatDateParts($msg['event_timestamp'] ?? $item['received_at']))
-                            <tr @class(['transition hover:bg-slate-50', 'bg-blue-50/50 shadow-[inset_3px_0_0_#2563eb]' => $isCurrentMsg])>
-                                <td class="whitespace-nowrap px-5 py-4 align-top tabular-nums" title="{{ $rowRawDate }}">
-                                    <div class="font-medium text-slate-800">{{ $rowDate }}</div>
-                                    @if ($rowTime)
-                                        <div class="mt-0.5 text-xs text-slate-500">{{ $rowTime }}</div>
+                        @foreach ($history as $item)
+                            @php($isCurrent = $item['row_id'] === $report['row_id'])
+                            @php([$histDate, $histTime, $histRaw] = $formatDateParts($item['received_at']))
+                            <tr @class(['transition hover:bg-slate-50', 'bg-blue-50/50 shadow-[inset_3px_0_0_#2563eb]' => $isCurrent])>
+                                <td class="whitespace-nowrap px-5 py-3.5 tabular-nums" title="{{ $histRaw }}">
+                                    <div class="font-medium text-slate-800">{{ $histDate }}</div>
+                                    @if ($histTime)
+                                        <div class="text-xs text-slate-500">{{ $histTime }}</div>
                                     @endif
                                 </td>
-                                <td class="max-w-[13rem] px-4 py-4 align-top">
-                                    <a href="{{ route('dashboard', ['reporte' => $item['row_id']]) }}" class="block truncate font-semibold text-blue-700 hover:text-blue-800 hover:underline" title="{{ $msg['sender_id'] ?? '' }}">{{ $msg['sender_id'] ?? 'Desconocido' }}</a>
-                                    <div class="mt-1 truncate font-mono text-xs text-slate-500" title="{{ $msg['message_id'] ?? $item['request_id'] }}">{{ $msg['message_id'] ?? $item['request_id'] }}</div>
+                                <td class="px-4 py-3.5">
+                                    <a href="{{ route('dashboard', ['reporte' => $item['row_id']]) }}" class="font-semibold text-blue-700 hover:text-blue-800 hover:underline">{{ $item['month_label'] }}</a>
                                 </td>
-                                <td class="max-w-xs px-4 py-4 align-top leading-relaxed break-words text-slate-800">
-                                    {{ \Illuminate\Support\Str::limit($msg['incoming_message'] ?? '—', 140) }}
-                                </td>
-                                <td class="max-w-sm px-4 py-4 align-top leading-relaxed break-words text-slate-600">
-                                    <p>{{ \Illuminate\Support\Str::limit($msg['reply_message'] ?? '—', 160) }}</p>
-                                    @if ($msg['error'])
-                                        <p class="mt-1.5 rounded-md bg-red-50 px-2 py-1 text-xs text-red-700">{{ \Illuminate\Support\Str::limit($msg['error'], 120) }}</p>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-4 text-right align-top tabular-nums">
-                                    <div class="font-medium text-slate-900">{{ $latency($msg['total_latency_ms']) }}</div>
-                                    <div class="mt-0.5 text-xs text-slate-500">MUSE {{ $latency($msg['muse_ms']) }} · Envío {{ $latency($msg['messenger_ms']) }}</div>
-                                </td>
-                                <td class="whitespace-nowrap px-5 py-4 text-right align-top">
-                                    <div class="inline-flex flex-col items-end gap-1.5">
-                                        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $itemStatusClasses }}">{{ $itemStatusLabel }}</span>
-                                        @if ($msg['escalated'] && ($msg['status'] ?? '') !== 'escalated')
-                                            <span class="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Humano</span>
+                                <td class="max-w-[15rem] truncate px-4 py-3.5 font-mono text-xs text-slate-500" title="{{ $item['request_id'] }}">{{ $item['request_id'] }}</td>
+                                <td class="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-800">{{ $money($item['expenses']) }}</td>
+                                <td class="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-800">{{ $item['health'] ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-5 py-3.5 text-right">
+                                    <span class="inline-flex items-center justify-end gap-1.5">
+                                        <span @class([
+                                            'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+                                            'bg-amber-50 text-amber-800 ring-amber-200' => $item['is_superseded'],
+                                            'bg-emerald-50 text-emerald-700 ring-emerald-200' => ! $item['is_superseded'],
+                                        ])>{{ $item['is_superseded'] ? 'Reemplazada' : 'Vigente' }}</span>
+                                        @if ($isCurrent)
+                                            <span class="inline-flex items-center whitespace-nowrap rounded-full bg-slate-900 px-2 py-0.5 text-xs font-medium text-white">Viendo</span>
                                         @endif
-                                    </div>
+                                    </span>
                                 </td>
                             </tr>
                         @endforeach
@@ -470,76 +575,10 @@
                 </table>
             </div>
         </section>
-    @endif
 
-    <section id="historial" class="{{ $surface }} scroll-mt-20 overflow-hidden">
-        <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
-            <h2 class="text-base font-semibold text-slate-900">Historial de registros</h2>
-            <p class="mt-0.5 text-xs text-slate-500">Todos los reportes financieros y eventos de Messenger almacenados.</p>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[54rem] border-collapse text-left text-sm">
-                <thead class="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
-                    <tr>
-                        <th class="w-36 px-5 py-3">Recibido</th>
-                        <th class="w-28 px-4 py-3">Canal</th>
-                        <th class="px-4 py-3">Mes / Detalle</th>
-                        <th class="w-60 px-4 py-3">ID</th>
-                        <th class="w-32 px-4 py-3 text-right">Gastos</th>
-                        <th class="w-24 px-4 py-3 text-right">Salud</th>
-                        <th class="w-44 px-5 py-3 text-right">Estado</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @foreach ($history as $item)
-                        @php($isCurrent = $item['row_id'] === $report['row_id'])
-                        @php([$histDate, $histTime, $histRaw] = $formatDateParts($item['received_at']))
-                        <tr @class(['transition hover:bg-slate-50', 'bg-blue-50/50 shadow-[inset_3px_0_0_#2563eb]' => $isCurrent])>
-                            <td class="whitespace-nowrap px-5 py-3.5 tabular-nums" title="{{ $histRaw }}">
-                                <div class="font-medium text-slate-800">{{ $histDate }}</div>
-                                @if ($histTime)
-                                    <div class="text-xs text-slate-500">{{ $histTime }}</div>
-                                @endif
-                            </td>
-                            <td class="whitespace-nowrap px-4 py-3.5">
-                                <span @class([
-                                    'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
-                                    'bg-blue-50 text-blue-700 ring-blue-200' => $item['is_messenger'],
-                                    'bg-slate-100 text-slate-700 ring-slate-200' => ! $item['is_messenger'],
-                                ])>{{ $item['is_messenger'] ? 'Messenger' : 'Finanzas' }}</span>
-                            </td>
-                            <td class="px-4 py-3.5">
-                                <a href="{{ route('dashboard', ['reporte' => $item['row_id']]) }}" class="font-semibold text-blue-700 hover:text-blue-800 hover:underline">{{ $item['is_messenger'] ? ($item['holder'] ?? 'Messenger') : $item['month_label'] }}</a>
-                            </td>
-                            <td class="max-w-[15rem] truncate px-4 py-3.5 font-mono text-xs text-slate-500" title="{{ $item['request_id'] }}">{{ $item['request_id'] }}</td>
-                            <td class="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-800">{{ $item['is_messenger'] ? '—' : $money($item['expenses']) }}</td>
-                            <td class="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-800">{{ $item['is_messenger'] ? '—' : ($item['health'] ?? '—') }}</td>
-                            <td class="whitespace-nowrap px-5 py-3.5 text-right">
-                                <span class="inline-flex items-center justify-end gap-1.5">
-                                    @if ($item['is_messenger'])
-                                        @php([$histStatusLabel, $histStatusClasses] = $messengerStatus($item['messenger']['status'] ?? null))
-                                        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium {{ $histStatusClasses }}">{{ $histStatusLabel }}</span>
-                                    @else
-                                        <span @class([
-                                            'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
-                                            'bg-amber-50 text-amber-800 ring-amber-200' => $item['is_superseded'],
-                                            'bg-emerald-50 text-emerald-700 ring-emerald-200' => ! $item['is_superseded'],
-                                        ])>{{ $item['is_superseded'] ? 'Reemplazada' : 'Vigente' }}</span>
-                                    @endif
-                                    @if ($isCurrent)
-                                        <span class="inline-flex items-center whitespace-nowrap rounded-full bg-slate-900 px-2 py-0.5 text-xs font-medium text-white">Viendo</span>
-                                    @endif
-                                </span>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    @if ($charts !== null)
-        <script type="application/json" id="chart-data">{!! Illuminate\Support\Js::encode($charts) !!}</script>
+        @if ($charts !== null)
+            <script type="application/json" id="chart-data">{!! Illuminate\Support\Js::encode($charts) !!}</script>
+        @endif
     @endif
 @endif
 </main>

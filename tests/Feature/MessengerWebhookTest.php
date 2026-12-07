@@ -196,7 +196,14 @@ class MessengerWebhookTest extends TestCase
         ]);
 
         $this->withoutVite()
-            ->get('/dashboard')
+            ->get('/dashboard?vista=mensajes')
+            ->assertOk()
+            ->assertSee('psid_1001')
+            ->assertSee('m_in_1001')
+            ->assertSee('Respondida');
+
+        $this->withoutVite()
+            ->get('/dashboard?reporte='.$report->id)
             ->assertOk()
             ->assertSee('psid_1001')
             ->assertSee('m_in_1001')

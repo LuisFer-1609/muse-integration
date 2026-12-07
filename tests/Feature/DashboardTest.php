@@ -16,6 +16,7 @@ class DashboardTest extends TestCase
 
         $this->withoutVite()->get('/dashboard')
             ->assertOk()
+            ->assertViewHas('activeSection', 'finanzas')
             ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'b')
             ->assertDontSee('<script>alert(1)</script>', false);
     }
@@ -39,7 +40,7 @@ class DashboardTest extends TestCase
         $this->withoutVite()->get('/dashboard?reporte=missing')->assertNotFound();
     }
 
-    public function test_dashboard_displays_messenger_interactions_and_detail_safely(): void
+    public function test_dashboard_defaults_to_finanzas_and_switches_to_mensajes_via_tab_or_direct_report_link(): void
     {
         $this->fakeRows([
             ['id' => 'fin-1', 'created_at' => '2026-12-05 00:00:00', 'data' => json_encode(['request_id' => 'R2', 'mes' => 'Diciembre 2026'])],
@@ -57,7 +58,67 @@ class DashboardTest extends TestCase
                         'status' => 'escalated',
                         'escalated' => true,
                         'escalation_reason' => 'human_or_sensitive_request',
+                        'muse_ms' => 40,
+                        'messenger_ms' => 200,
                         'total_latency_ms' => 240,
+                    ],
+                ]),
+            ],
+        ]);
+
+        // Default `/dashboard` opens Finanzas without expanding the Messenger table
+        $this->withoutVite()->get('/dashboard')
+            ->assertOk()
+            ->assertViewHas('activeSection', 'finanzas')
+            ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'fin-1')
+            ->assertSee('Mensajes (Messenger)')
+            ->assertSee('vista=mensajes')
+            ->assertDontSee('Interacciones Messenger · MUSE')
+            ->assertDontSee('psid_dash_1');
+
+        // Switching to `?vista=mensajes` opens the Messenger section safely
+        $this->withoutVite()->get('/dashboard?vista=mensajes')
+            ->assertOk()
+            ->assertViewHas('activeSection', 'mensajes')
+            ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'msg-1' && $report['is_messenger'])
+            ->assertSee('Interacciones Messenger · MUSE')
+            ->assertSee('Volver a Finanzas')
+            ->assertSee('psid_dash_1')
+            ->assertSee('Escalada a humano')
+            ->assertDontSee('<script>alert(2)</script>', false);
+
+        // Direct link `?reporte=msg-1` automatically opens the Messenger section with its detail
+        $this->withoutVite()->get('/dashboard?reporte=msg-1')
+            ->assertOk()
+            ->assertViewHas('activeSection', 'mensajes')
+            ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'msg-1' && $report['is_messenger'])
+            ->assertSee('psid_dash_1')
+            ->assertSee('Escalada a humano')
+            ->assertSee('Volver a Finanzas')
+            ->assertDontSee('<script>alert(2)</script>', false);
+
+        // Direct link `?reporte=fin-1` opens Finanzas
+        $this->withoutVite()->get('/dashboard?reporte=fin-1')
+            ->assertOk()
+            ->assertViewHas('activeSection', 'finanzas')
+            ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'fin-1' && ! $report['is_messenger']);
+    }
+
+    public function test_dashboard_defaults_to_finanzas_even_when_only_messenger_reports_exist(): void
+    {
+        $this->fakeRows([
+            [
+                'id' => 'msg-only',
+                'created_at' => '2026-12-06 01:20:00',
+                'data' => json_encode([
+                    'request_id' => 'messenger:m_only_1',
+                    'canal' => 'messenger',
+                    'messenger' => [
+                        'sender_id' => 'psid_only_1',
+                        'message_id' => 'm_only_1',
+                        'incoming_message' => 'Hola',
+                        'reply_message' => 'Hola, ¿en qué te ayudo?',
+                        'status' => 'answered',
                     ],
                 ]),
             ],
@@ -65,17 +126,11 @@ class DashboardTest extends TestCase
 
         $this->withoutVite()->get('/dashboard')
             ->assertOk()
-            ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'fin-1')
-            ->assertSee('Interacciones Messenger')
-            ->assertSee('psid_dash_1')
-            ->assertDontSee('<script>alert(2)</script>', false);
-
-        $this->withoutVite()->get('/dashboard?reporte=msg-1')
-            ->assertOk()
-            ->assertViewHas('report', fn (array $report): bool => $report['row_id'] === 'msg-1' && $report['is_messenger'])
-            ->assertSee('psid_dash_1')
-            ->assertSee('Escalada a humano')
-            ->assertDontSee('<script>alert(2)</script>', false);
+            ->assertViewHas('activeSection', 'finanzas')
+            ->assertViewHas('report', null)
+            ->assertSee('Todavía no hay reportes financieros para mostrar.')
+            ->assertSee('Ver mensajes de Messenger')
+            ->assertDontSee('psid_only_1');
     }
 
     /**

@@ -1,3 +1,10 @@
+import {
+    IMPACT_META,
+    classifyCommitOrPR,
+    classifyFixImpact,
+    summarizeImpactBreakdown,
+} from './github-qa-audit';
+
 const SEVERITY_META = {
     critical: {
         label: 'Crítica',
@@ -31,9 +38,12 @@ const CONSOLE_STATUS_META = {
 
 const STOP_WORDS = new Set([
     'el', 'la', 'los', 'las', 'de', 'del', 'en', 'un', 'una', 'unos', 'unas',
-    'al', 'por', 'para', 'con', 'sin', 'que', 'se', 'no', 'es', 'son', 'al',
+    'al', 'por', 'para', 'con', 'sin', 'que', 'se', 'no', 'es', 'son',
     'fix', 'bug', 'feat', 'chore', 'issue', 'error', 'fallo', 'muse',
 ]);
+
+const LIVE_CACHE_KEY = 'muse_github_qa_live_cache_v1';
+const MAX_COMMIT_DETAILS_TO_AUDIT = 8;
 
 const escapeHtml = (value) => String(value ?? '')
     .replaceAll('&', '&amp;')
@@ -72,6 +82,14 @@ const currentTimestampUtc = () => {
     const pad = (n) => String(n).padStart(2, '0');
 
     return `${now.getUTCFullYear()}-${pad(now.getUTCMonth() + 1)}-${pad(now.getUTCDate())} ${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())} UTC`;
+};
+
+const formatIsoUtc = (isoString) => {
+    if (typeof isoString !== 'string' || isoString.length < 16) {
+        return currentTimestampUtc();
+    }
+
+    return `${isoString.slice(0, 10)} ${isoString.slice(11, 16)} UTC`;
 };
 
 const tokenize = (text) => {
@@ -227,9 +245,6 @@ const mapGitHubIssue = (item, fallbackIssuesUrl) => {
 
     const todayPrefix = new Date().toISOString().slice(0, 10);
     const resolvedToday = item.state === 'closed' && typeof item.closed_at === 'string' && item.closed_at.startsWith(todayPrefix);
-    const createdAt = typeof item.created_at === 'string'
-        ? `${item.created_at.slice(0, 10)} ${item.created_at.slice(11, 16)} UTC`
-        : currentTimestampUtc();
 
     return {
         id: Number(item.number),
@@ -240,10 +255,60 @@ const mapGitHubIssue = (item, fallbackIssuesUrl) => {
         state: item.state === 'closed' ? 'closed' : 'open',
         url: safeGitHubUrl(item.html_url, fallbackIssuesUrl),
         source: 'github',
-        created_at: createdAt,
+        created_at: formatIsoUtc(item.created_at),
         resolved_today: resolvedToday,
         template: parseGitHubIssueBody(body, item.title),
     };
+};
+
+class GitHubApiError extends Error {
+    constructor(message, status) {
+        super(message);
+        this.name = 'GitHubApiError';
+        this.status = status;
+        this.isRateLimit = status === 403 || status === 429;
+    }
+}
+
+const fetchGitHubJson = async (url, signal) => {
+    const response = await fetch(url, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal,
+    });
+
+    if (!response.ok) {
+        throw new GitHubApiError(`GitHub API HTTP ${response.status}`, response.status);
+    }
+
+    return response.json();
+};
+
+const readCachedLiveSnapshot = () => {
+    try {
+        const raw = window.localStorage?.getItem(LIVE_CACHE_KEY);
+
+        if (!raw) {
+            return null;
+        }
+
+        const parsed = JSON.parse(raw);
+
+        if (!parsed || !Array.isArray(parsed.issues) || !Array.isArray(parsed.auditedFixes)) {
+            return null;
+        }
+
+        return parsed;
+    } catch {
+        return null;
+    }
+};
+
+const saveCachedLiveSnapshot = (snapshot) => {
+    try {
+        window.localStorage?.setItem(LIVE_CACHE_KEY, JSON.stringify(snapshot));
+    } catch {
+        // Ignore storage quota or privacy-mode errors
+    }
 };
 
 const initGitHubQa = () => {
@@ -255,15 +320,24 @@ const initGitHubQa = () => {
 
     const initial = JSON.parse(dataNode.textContent);
     const fallbackIssues = structuredClone(initial.issues ?? []);
+    const fallbackAuditedFixes = structuredClone(initial.audited_fixes ?? []);
+    const fallbackPrsReviewed = Number(initial.summary?.prs_reviewed ?? 0);
 
     const state = {
         repository: initial.repository ?? 'LuisFer-1609/muse-integration',
         issuesUrl: initial.issues_url ?? 'https://github.com/LuisFer-1609/muse-integration/issues',
+        commitsUrl: initial.commits_url ?? 'https://github.com/LuisFer-1609/muse-integration/commits',
+        pullsUrl: initial.pulls_url ?? 'https://github.com/LuisFer-1609/muse-integration/pulls',
         issuesApiUrl: initial.issues_api_url ?? 'https://api.github.com/repos/LuisFer-1609/muse-integration/issues',
-        mode: 'fallback',
+        commitsApiUrl: initial.commits_api_url ?? 'https://api.github.com/repos/LuisFer-1609/muse-integration/commits',
+        pullsApiUrl: initial.pulls_api_url ?? 'https://api.github.com/repos/LuisFer-1609/muse-integration/pulls',
+        mode: 'offline',
+        activeSubtab: 'issues',
         issues: structuredClone(fallbackIssues),
+        auditedFixes: structuredClone(fallbackAuditedFixes),
         consoleEntries: structuredClone(initial.console ?? []),
         duplicatesAvoided: Number(initial.summary?.duplicates_avoided ?? 0),
+        prsReviewed: fallbackPrsReviewed,
         resolvedToday: Number(initial.summary?.resolved_today ?? 0),
         expandedIds: new Set(),
         hasLocalMutations: false,
@@ -271,21 +345,38 @@ const initGitHubQa = () => {
 
     const navBadge = document.getElementById('nav-github-qa-badge');
     const kpiOpen = document.getElementById('kpi-open-bugs');
-    const kpiCriticalHigh = document.getElementById('kpi-critical-high');
+    const kpiClosed = document.getElementById('kpi-closed-bugs');
+    const kpiClosedSubtitle = document.getElementById('kpi-closed-subtitle');
+    const kpiDetectedFixes = document.getElementById('kpi-detected-fixes');
+    const kpiFixesBreakdown = document.getElementById('kpi-fixes-breakdown');
     const kpiDuplicates = document.getElementById('kpi-duplicates-avoided');
-    const kpiResolvedToday = document.getElementById('kpi-resolved-today');
+    const kpiPrsReviewed = document.getElementById('kpi-prs-reviewed');
+
+    const connectionPill = document.getElementById('qa-connection-pill');
+    const connectionDot = document.getElementById('qa-connection-dot');
+    const connectionText = document.getElementById('qa-connection-text');
+    const dataSourceBadge = document.getElementById('qa-data-source');
+    const syncMessage = document.getElementById('qa-sync-message');
+    const syncButton = document.getElementById('qa-sync-github');
+
+    const subtabIssues = document.getElementById('qa-subtab-issues');
+    const subtabFixes = document.getElementById('qa-subtab-fixes');
+    const panelIssues = document.getElementById('qa-panel-issues');
+    const panelFixes = document.getElementById('qa-panel-fixes');
 
     const issuesList = document.getElementById('qa-issues-list');
     const issuesCount = document.getElementById('qa-issues-count');
     const issuesEmpty = document.getElementById('qa-issues-empty');
-    const dataSourceBadge = document.getElementById('qa-data-source');
-    const syncMessage = document.getElementById('qa-sync-message');
-    const syncButton = document.getElementById('qa-sync-github');
-    const fallbackButton = document.getElementById('qa-use-fallback');
-
     const searchInput = document.getElementById('qa-filter-search');
     const severitySelect = document.getElementById('qa-filter-severity');
     const stateSelect = document.getElementById('qa-filter-state');
+
+    const fixesList = document.getElementById('qa-fixes-list');
+    const fixesCount = document.getElementById('qa-fixes-count');
+    const fixesEmpty = document.getElementById('qa-fixes-empty');
+    const fixesSearchInput = document.getElementById('qa-fixes-search');
+    const fixesImpactSelect = document.getElementById('qa-fixes-impact');
+    const fixesKindSelect = document.getElementById('qa-fixes-kind');
 
     const consoleCard = document.getElementById('qa-console-card');
     const consoleFeed = document.getElementById('qa-console-feed');
@@ -293,24 +384,114 @@ const initGitHubQa = () => {
     const commandInput = document.getElementById('qa-command-input');
     const focusConsoleButton = document.getElementById('qa-focus-console-btn');
 
+    const setConnectionMode = ({ isLive, message }) => {
+        state.mode = isLive ? 'live' : 'offline';
+
+        const pillLabel = isLive ? 'GitHub Live' : 'Modo caché/offline';
+
+        if (connectionText) {
+            connectionText.textContent = pillLabel;
+        }
+
+        if (connectionPill) {
+            connectionPill.className = isLive
+                ? 'inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200'
+                : 'inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 font-medium text-amber-800 ring-1 ring-inset ring-amber-200';
+        }
+
+        if (connectionDot) {
+            connectionDot.className = isLive
+                ? 'size-1.5 rounded-full bg-emerald-500'
+                : 'size-1.5 rounded-full bg-amber-500';
+        }
+
+        if (dataSourceBadge) {
+            dataSourceBadge.textContent = pillLabel;
+            dataSourceBadge.className = isLive
+                ? 'inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200'
+                : 'inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200';
+        }
+
+        if (syncMessage && message) {
+            syncMessage.textContent = message;
+        }
+    };
+
+    const setActiveSubtab = (tabName) => {
+        state.activeSubtab = tabName === 'fixes' ? 'fixes' : 'issues';
+        const isIssues = state.activeSubtab === 'issues';
+
+        if (panelIssues) {
+            panelIssues.hidden = !isIssues;
+        }
+
+        if (panelFixes) {
+            panelFixes.hidden = isIssues;
+        }
+
+        if (subtabIssues) {
+            subtabIssues.setAttribute('aria-selected', isIssues ? 'true' : 'false');
+            subtabIssues.className = isIssues
+                ? 'inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3 py-1.5 font-semibold text-slate-900 shadow-xs transition'
+                : 'inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 font-medium text-slate-600 transition hover:text-slate-900';
+        }
+
+        if (subtabFixes) {
+            subtabFixes.setAttribute('aria-selected', isIssues ? 'false' : 'true');
+            subtabFixes.className = isIssues
+                ? 'inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 font-medium text-slate-600 transition hover:text-slate-900'
+                : 'inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3 py-1.5 font-semibold text-slate-900 shadow-xs transition';
+        }
+
+        if (issuesCount) {
+            issuesCount.className = isIssues
+                ? 'rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-blue-700'
+                : 'rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700';
+        }
+
+        if (fixesCount) {
+            fixesCount.className = isIssues
+                ? 'rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700'
+                : 'rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-blue-700';
+        }
+    };
+
     const updateKpis = () => {
         const openIssues = state.issues.filter((issue) => issue.state === 'open');
-        const criticalHigh = openIssues.filter((issue) => issue.severity === 'critical' || issue.severity === 'high');
+        const closedIssues = state.issues.filter((issue) => issue.state === 'closed');
+        const breakdown = summarizeImpactBreakdown(state.auditedFixes);
 
         if (kpiOpen) {
             kpiOpen.textContent = String(openIssues.length);
         }
 
-        if (kpiCriticalHigh) {
-            kpiCriticalHigh.textContent = String(criticalHigh.length);
+        if (kpiClosed) {
+            kpiClosed.textContent = String(closedIssues.length);
+        }
+
+        if (kpiClosedSubtitle) {
+            kpiClosedSubtitle.textContent = `Issues cerrados · ${state.resolvedToday} hoy`;
+        }
+
+        if (kpiDetectedFixes) {
+            kpiDetectedFixes.textContent = String(state.auditedFixes.length);
+        }
+
+        if (kpiFixesBreakdown) {
+            kpiFixesBreakdown.innerHTML = `
+                <span class="inline-flex items-center gap-1"><span class="size-1.5 rounded-full bg-red-600" aria-hidden="true"></span><span>${breakdown.critical} Crít</span></span>
+                <span class="inline-flex items-center gap-1"><span class="size-1.5 rounded-full bg-rose-500" aria-hidden="true"></span><span>${breakdown.high} Estr</span></span>
+                <span class="inline-flex items-center gap-1"><span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span><span>${breakdown.medium} Punt</span></span>
+                <span class="inline-flex items-center gap-1"><span class="size-1.5 rounded-full bg-sky-500" aria-hidden="true"></span><span>${breakdown.low} Micro</span></span>
+            `;
         }
 
         if (kpiDuplicates) {
             kpiDuplicates.textContent = String(state.duplicatesAvoided);
         }
 
-        if (kpiResolvedToday) {
-            kpiResolvedToday.textContent = String(state.resolvedToday);
+        if (kpiPrsReviewed) {
+            kpiPrsReviewed.textContent = String(state.prsReviewed);
         }
 
         if (navBadge) {
@@ -483,6 +664,123 @@ const initGitHubQa = () => {
 
         if (issuesEmpty) {
             issuesEmpty.hidden = filtered.length > 0;
+            issuesEmpty.textContent = state.issues.length === 0
+                ? `No hay issues abiertos o cerrados registrados actualmente en ${state.repository}. Puedes revisar el Historial de Fixes Auditados o simular un reporte desde la consola WhatsApp.`
+                : 'No hay issues registrados que coincidan con los filtros actuales.';
+        }
+    };
+
+    const getFilteredFixes = () => {
+        const term = (fixesSearchInput?.value ?? '').trim().toLowerCase();
+        const impact = fixesImpactSelect?.value ?? '';
+        const kind = fixesKindSelect?.value ?? '';
+
+        return state.auditedFixes.filter((fix) => {
+            if (impact && (fix.impact?.tier ?? 'medium') !== impact) {
+                return false;
+            }
+
+            if (kind && (fix.kind ?? 'commit') !== kind) {
+                return false;
+            }
+
+            if (!term) {
+                return true;
+            }
+
+            const haystack = [
+                fix.short_sha,
+                fix.sha,
+                fix.message,
+                fix.author,
+                fix.branch ?? '',
+                ...(fix.matched_rules ?? []),
+            ]
+                .join(' ')
+                .toLowerCase();
+
+            return haystack.includes(term);
+        });
+    };
+
+    const renderFixRow = (fix) => {
+        const tier = fix.impact?.tier ?? 'medium';
+        const meta = IMPACT_META[tier] ?? IMPACT_META.medium;
+        const kindLabel = fix.kind === 'pr' ? `PR #${fix.pr_number}` : 'Commit';
+        const fallbackUrl = fix.kind === 'pr' ? state.pullsUrl : state.commitsUrl;
+        const linkUrl = safeGitHubUrl(fix.url, fallbackUrl);
+        const filesWord = Number(fix.files_count) === 1 ? 'archivo' : 'archivos';
+        const statsHtml = fix.stats_available
+            ? `
+                <span class="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                    <span class="text-slate-700">${escapeHtml(fix.files_count)} ${filesWord}</span>
+                    <span class="text-slate-300">·</span>
+                    <span class="font-medium text-emerald-700">+${escapeHtml(fix.additions)}</span>
+                    <span class="text-slate-300">/</span>
+                    <span class="font-medium text-red-700">-${escapeHtml(fix.deletions)}</span>
+                </span>
+            `
+            : '<span class="text-slate-500">Sin detalle de diff (límite de auditoría)</span>';
+        const sensitiveBadge = fix.impact?.touches_sensitive
+            ? '<span class="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-inset ring-red-200">Auth / Config raíz</span>'
+            : '';
+        const rulesHtml = (fix.matched_rules ?? [])
+            .slice(0, 3)
+            .map((rule) => `<span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">${escapeHtml(rule)}</span>`)
+            .join('');
+
+        return `
+            <article class="px-5 py-4 transition hover:bg-slate-50/70 sm:px-6">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">${escapeHtml(fix.short_sha)}</span>
+                            <span class="rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-inset ring-slate-200">${escapeHtml(kindLabel)}</span>
+                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}" title="${escapeHtml(meta.label)} (${escapeHtml(meta.severityLabel)})">
+                                <span class="size-1.5 rounded-full ${meta.dotClass}" aria-hidden="true"></span>
+                                ${escapeHtml(meta.badge)}
+                            </span>
+                            ${sensitiveBadge}
+                        </div>
+
+                        <h3 class="mt-2 text-sm font-semibold leading-snug text-slate-900">${escapeHtml(fix.message)}</h3>
+
+                        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
+                            ${statsHtml}
+                            <span>${escapeHtml(fix.author ?? 'GitHub')}</span>
+                            <span class="tabular-nums">${escapeHtml(fix.date ?? '')}</span>
+                            ${rulesHtml ? `<span class="inline-flex flex-wrap items-center gap-1">${rulesHtml}</span>` : ''}
+                        </div>
+                    </div>
+
+                    <a
+                        href="${escapeHtml(linkUrl)}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+                    >
+                        <span>GitHub</span>
+                        <span aria-hidden="true">↗</span>
+                    </a>
+                </div>
+            </article>
+        `;
+    };
+
+    const renderFixes = () => {
+        if (!fixesList) {
+            return;
+        }
+
+        const filtered = getFilteredFixes();
+        fixesList.innerHTML = filtered.map(renderFixRow).join('');
+
+        if (fixesCount) {
+            fixesCount.textContent = String(filtered.length);
+        }
+
+        if (fixesEmpty) {
+            fixesEmpty.hidden = filtered.length > 0;
         }
     };
 
@@ -619,6 +917,7 @@ const initGitHubQa = () => {
             searchInput.value = '';
         }
 
+        setActiveSubtab('issues');
         updateKpis();
         renderIssues();
 
@@ -683,17 +982,15 @@ const initGitHubQa = () => {
 
     const reportStatus = (rawCommand) => {
         const open = state.issues.filter((issue) => issue.state === 'open');
-        const critical = open.filter((issue) => issue.severity === 'critical').length;
-        const high = open.filter((issue) => issue.severity === 'high').length;
-        const medium = open.filter((issue) => issue.severity === 'medium').length;
-        const low = open.filter((issue) => issue.severity === 'low').length;
+        const closed = state.issues.filter((issue) => issue.state === 'closed');
+        const breakdown = summarizeImpactBreakdown(state.auditedFixes);
 
         pushConsoleEntry({
             type: 'ESTATUS BUGS',
             command: rawCommand,
             status: 'status',
             status_label: `${open.length} abiertos`,
-            response: `${state.repository} · ${open.length} abiertos (${critical} críticos, ${high} altos, ${medium} medios, ${low} bajos) · ${state.duplicatesAvoided} duplicados evitados · ${state.resolvedToday} resueltos hoy.`,
+            response: `${state.repository} · ${open.length} abiertos · ${closed.length} cerrados · ${state.auditedFixes.length} fixes auditados (${breakdown.critical} Crít, ${breakdown.high} Estr, ${breakdown.medium} Punt, ${breakdown.low} Micro) · ${state.duplicatesAvoided} duplicados evitados · ${state.prsReviewed} PRs revisados.`,
         });
     };
 
@@ -753,23 +1050,198 @@ const initGitHubQa = () => {
         });
     };
 
-    const setSourceIndicator = ({ mode, badgeText, messageText }) => {
-        state.mode = mode;
+    const auditCommitsAndPulls = async (commitsPayload, pullsPayload, signal) => {
+        const commits = Array.isArray(commitsPayload) ? commitsPayload : [];
+        const pulls = Array.isArray(pullsPayload) ? pullsPayload : [];
 
-        if (dataSourceBadge) {
-            dataSourceBadge.textContent = badgeText;
-            dataSourceBadge.className = mode === 'github'
-                ? 'inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200'
-                : 'inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200';
+        const detectedCommits = [];
+
+        for (const commit of commits) {
+            const fullMessage = String(commit?.commit?.message ?? '');
+            const firstLine = fullMessage.split('\n')[0].trim();
+            const classification = classifyCommitOrPR({
+                message: fullMessage,
+            });
+
+            if (!classification.isFix) {
+                continue;
+            }
+
+            const sha = String(commit.sha ?? '');
+
+            detectedCommits.push({
+                kind: 'commit',
+                pr_number: null,
+                sha,
+                short_sha: sha.slice(0, 7) || 'commit',
+                branch: null,
+                message: firstLine || `Commit ${sha.slice(0, 7)}`,
+                author: commit?.author?.login ?? commit?.commit?.author?.name ?? 'GitHub',
+                date: formatIsoUtc(commit?.commit?.author?.date ?? commit?.commit?.committer?.date),
+                url: safeGitHubUrl(commit?.html_url, `${state.commitsUrl}/${sha}`),
+                files_count: 0,
+                additions: 0,
+                deletions: 0,
+                total_lines: 0,
+                stats_available: false,
+                matched_rules: classification.matchedRules,
+                closes_issues: classification.closesIssues,
+                impact: classifyFixImpact({ filesCount: 0, totalLines: 0, filenames: [] }),
+            });
         }
 
-        if (syncMessage) {
-            syncMessage.textContent = messageText;
+        const commitDetailMap = new Map();
+        const detailTargets = detectedCommits.slice(0, MAX_COMMIT_DETAILS_TO_AUDIT);
+
+        await Promise.all(
+            detailTargets.map(async (entry) => {
+                if (!entry.sha) {
+                    return;
+                }
+
+                try {
+                    const detail = await fetchGitHubJson(`${state.commitsApiUrl}/${encodeURIComponent(entry.sha)}`, signal);
+                    const files = Array.isArray(detail?.files) ? detail.files : [];
+                    const filenames = files.map((file) => String(file?.filename ?? '')).filter(Boolean);
+                    const additions = Number(detail?.stats?.additions ?? 0);
+                    const deletions = Number(detail?.stats?.deletions ?? 0);
+                    const totalLines = Number(detail?.stats?.total ?? additions + deletions);
+                    const filesCount = files.length;
+
+                    entry.files_count = filesCount;
+                    entry.additions = additions;
+                    entry.deletions = deletions;
+                    entry.total_lines = totalLines;
+                    entry.stats_available = true;
+                    entry.impact = classifyFixImpact({ filesCount, totalLines, filenames });
+
+                    commitDetailMap.set(entry.sha, entry);
+                } catch {
+                    // Keep summary entry without diff stats if individual detail call hits rate-limit
+                }
+            })
+        );
+
+        const detectedPrs = [];
+
+        for (const pr of pulls) {
+            const branch = String(pr?.head?.ref ?? '');
+            const labels = Array.isArray(pr?.labels) ? pr.labels : [];
+            const classification = classifyCommitOrPR({
+                title: String(pr?.title ?? ''),
+                branch,
+                body: String(pr?.body ?? ''),
+                labels,
+                state: String(pr?.state ?? ''),
+            });
+
+            if (!classification.isFix) {
+                continue;
+            }
+
+            const refSha = String(pr?.merge_commit_sha ?? pr?.head?.sha ?? '');
+            const matchedCommit = commitDetailMap.get(refSha);
+
+            if (matchedCommit) {
+                matchedCommit.pr_number = Number(pr.number);
+                matchedCommit.branch = branch || matchedCommit.branch;
+
+                continue;
+            }
+
+            detectedPrs.push({
+                kind: 'pr',
+                pr_number: Number(pr.number),
+                sha: refSha,
+                short_sha: refSha ? refSha.slice(0, 7) : `PR#${pr.number}`,
+                branch,
+                message: `PR #${pr.number} · ${String(pr?.title ?? 'Pull Request')}`,
+                author: pr?.user?.login ?? 'GitHub',
+                date: formatIsoUtc(pr?.merged_at ?? pr?.closed_at ?? pr?.created_at),
+                url: safeGitHubUrl(pr?.html_url, state.pullsUrl),
+                files_count: 0,
+                additions: 0,
+                deletions: 0,
+                total_lines: 0,
+                stats_available: false,
+                matched_rules: classification.matchedRules,
+                closes_issues: classification.closesIssues,
+                impact: classifyFixImpact({ filesCount: 0, totalLines: 0, filenames: [] }),
+            });
         }
 
-        if (fallbackButton) {
-            fallbackButton.hidden = mode !== 'github';
+        const remainingDetailBudget = Math.max(0, MAX_COMMIT_DETAILS_TO_AUDIT - detailTargets.length);
+
+        if (remainingDetailBudget > 0 && detectedPrs.length > 0) {
+            await Promise.all(
+                detectedPrs.slice(0, remainingDetailBudget).map(async (entry) => {
+                    if (!entry.sha) {
+                        return;
+                    }
+
+                    try {
+                        const detail = await fetchGitHubJson(`${state.commitsApiUrl}/${encodeURIComponent(entry.sha)}`, signal);
+                        const files = Array.isArray(detail?.files) ? detail.files : [];
+                        const filenames = files.map((file) => String(file?.filename ?? '')).filter(Boolean);
+                        const additions = Number(detail?.stats?.additions ?? 0);
+                        const deletions = Number(detail?.stats?.deletions ?? 0);
+                        const totalLines = Number(detail?.stats?.total ?? additions + deletions);
+                        const filesCount = files.length;
+
+                        entry.files_count = filesCount;
+                        entry.additions = additions;
+                        entry.deletions = deletions;
+                        entry.total_lines = totalLines;
+                        entry.stats_available = true;
+                        entry.impact = classifyFixImpact({ filesCount, totalLines, filenames });
+                    } catch {
+                        // Keep PR summary without diff metrics if detail fetch fails
+                    }
+                })
+            );
         }
+
+        const auditedFixes = [...detectedCommits, ...detectedPrs].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+        return {
+            auditedFixes,
+            totalCommitsChecked: commits.length,
+            totalPullsReviewed: pulls.length,
+        };
+    };
+
+    const applyCacheOrFallback = (reasonMessage) => {
+        const cached = readCachedLiveSnapshot();
+
+        if (cached) {
+            state.issues = structuredClone(cached.issues);
+            state.auditedFixes = structuredClone(cached.auditedFixes);
+            state.prsReviewed = Number(cached.prsReviewed ?? 0);
+            state.resolvedToday = state.issues.filter((issue) => issue.resolved_today).length;
+            state.expandedIds.clear();
+            updateKpis();
+            renderIssues();
+            renderFixes();
+            setConnectionMode({
+                isLive: false,
+                message: `${reasonMessage} Mostrando último caché local (${cached.syncedAt ?? 'reciente'}).`,
+            });
+
+            return;
+        }
+
+        state.issues = structuredClone(fallbackIssues);
+        state.auditedFixes = structuredClone(fallbackAuditedFixes);
+        state.prsReviewed = fallbackPrsReviewed;
+        state.resolvedToday = Number(initial.summary?.resolved_today ?? 0);
+        state.expandedIds.clear();
+        updateKpis();
+        renderIssues();
+        renderFixes();
+        setConnectionMode({
+            isLive: false,
+            message: `${reasonMessage} Mostrando datos de respaldo de ${state.repository}.`,
+        });
     };
 
     const syncFromGitHub = async ({ silent = false } = {}) => {
@@ -779,72 +1251,82 @@ const initGitHubQa = () => {
         }
 
         const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 6000);
+        const timer = window.setTimeout(() => controller.abort(), 12000);
 
         try {
-            const response = await fetch(`${state.issuesApiUrl}?state=all&per_page=30`, {
-                headers: { Accept: 'application/vnd.github+json' },
-                signal: controller.signal,
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-
-            const payload = await response.json();
-            const realIssues = Array.isArray(payload)
-                ? payload.filter((item) => !item.pull_request).map((item) => mapGitHubIssue(item, state.issuesUrl))
-                : [];
-
-            if (realIssues.length === 0) {
-                if (state.mode === 'github') {
-                    state.issues = structuredClone(fallbackIssues);
-                    state.expandedIds.clear();
-                    updateKpis();
-                    renderIssues();
-                }
-
-                setSourceIndicator({
-                    mode: 'fallback',
-                    badgeText: 'Fallback local · 0 issues en API',
-                    messageText: `La API pública de ${state.repository} no devolvió issues todavía; se muestran datos de ejemplo de muse-integration.`,
-                });
-
-                return;
-            }
+            const [commitsPayload, issuesPayload, pullsPayload] = await Promise.all([
+                fetchGitHubJson(`${state.commitsApiUrl}?per_page=30`, controller.signal),
+                fetchGitHubJson(`${state.issuesApiUrl}?state=all&per_page=50`, controller.signal),
+                fetchGitHubJson(`${state.pullsApiUrl}?state=all&per_page=20`, controller.signal),
+            ]);
 
             if (silent && state.hasLocalMutations) {
                 return;
             }
 
+            const realIssues = Array.isArray(issuesPayload)
+                ? issuesPayload
+                    .filter((item) => !item.pull_request)
+                    .map((item) => mapGitHubIssue(item, state.issuesUrl))
+                : [];
+
+            const { auditedFixes, totalCommitsChecked, totalPullsReviewed } = await auditCommitsAndPulls(
+                commitsPayload,
+                pullsPayload,
+                controller.signal
+            );
+
             state.issues = realIssues;
+            state.auditedFixes = auditedFixes;
+            state.prsReviewed = totalPullsReviewed;
             state.resolvedToday = realIssues.filter((issue) => issue.resolved_today).length;
             state.expandedIds.clear();
             state.hasLocalMutations = false;
+
+            saveCachedLiveSnapshot({
+                syncedAt: currentTimestampUtc(),
+                issues: realIssues,
+                auditedFixes,
+                prsReviewed: totalPullsReviewed,
+            });
+
             updateKpis();
             renderIssues();
-            setSourceIndicator({
-                mode: 'github',
-                badgeText: `GitHub API · ${realIssues.length} issues`,
-                messageText: `Sincronizado en vivo con ${state.repository}. Haz clic en un issue para desplegar la plantilla de Muse.`,
+            renderFixes();
+
+            const openCount = realIssues.filter((issue) => issue.state === 'open').length;
+            const closedCount = realIssues.filter((issue) => issue.state === 'closed').length;
+
+            setConnectionMode({
+                isLive: true,
+                message: `GitHub Live · ${totalCommitsChecked} commits, ${openCount} issues abiertos, ${closedCount} cerrados y ${totalPullsReviewed} PRs auditados en ${state.repository}.`,
             });
-        } catch {
-            if (!silent) {
-                setSourceIndicator({
-                    mode: 'fallback',
-                    badgeText: 'Fallback local · API sin conexión',
-                    messageText: `No se pudo leer la API pública de GitHub en este momento; continuando con datos de ejemplo de ${state.repository}.`,
-                });
-            }
+        } catch (error) {
+            const isRateLimit = error instanceof GitHubApiError && error.isRateLimit;
+            const reason = isRateLimit
+                ? `Límite de API de GitHub alcanzado (HTTP ${error.status}).`
+                : 'No se pudo conectar con GitHub API en este momento.';
+
+            applyCacheOrFallback(reason);
         } finally {
             window.clearTimeout(timer);
 
             if (syncButton) {
                 syncButton.disabled = false;
-                syncButton.textContent = 'Cargar desde GitHub';
+                syncButton.textContent = 'Sincronizar GitHub';
             }
         }
     };
+
+    document.querySelectorAll('[data-qa-subtab]').forEach((button) => {
+        button.addEventListener('click', () => {
+            setActiveSubtab(button.dataset.qaSubtab);
+        });
+    });
+
+    kpiDetectedFixes?.closest('article')?.addEventListener('click', () => {
+        setActiveSubtab('fixes');
+    });
 
     issuesList?.addEventListener('click', (event) => {
         const copyBtn = event.target.closest('[data-copy-branch]');
@@ -896,21 +1378,13 @@ const initGitHubQa = () => {
         control?.addEventListener('change', renderIssues);
     }
 
+    for (const control of [fixesSearchInput, fixesImpactSelect, fixesKindSelect]) {
+        control?.addEventListener('input', renderFixes);
+        control?.addEventListener('change', renderFixes);
+    }
+
     syncButton?.addEventListener('click', () => {
         syncFromGitHub({ silent: false });
-    });
-
-    fallbackButton?.addEventListener('click', () => {
-        state.issues = structuredClone(fallbackIssues);
-        state.resolvedToday = Number(initial.summary?.resolved_today ?? 0);
-        state.expandedIds.clear();
-        updateKpis();
-        renderIssues();
-        setSourceIndicator({
-            mode: 'fallback',
-            badgeText: 'Datos demo · muse-integration',
-            messageText: 'Mostrando issues de ejemplo de muse-integration. Puedes sincronizar con GitHub API en cualquier momento.',
-        });
     });
 
     focusConsoleButton?.addEventListener('click', () => {
@@ -962,6 +1436,7 @@ const initGitHubQa = () => {
     });
 
     updateKpis();
+    renderFixes();
     syncFromGitHub({ silent: true });
 };
 

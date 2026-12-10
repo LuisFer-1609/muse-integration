@@ -150,9 +150,11 @@ class DashboardTest extends TestCase
             ->assertSee('Webhook / API Activa')
             ->assertSee('Probar Comando WhatsApp')
             ->assertSee('Bugs Abiertos')
-            ->assertSee('Críticos / Altos')
-            ->assertSee('Duplicados Evitados')
-            ->assertSee('Resueltos Hoy')
+            ->assertSee('Bugs Resueltos / Cerrados')
+            ->assertSee('Fixes Detectados en Commits')
+            ->assertSee('Duplicados Evitados / PRs Revisados')
+            ->assertSee('Historial de Fixes Auditados')
+            ->assertSee('Modo caché/offline')
             ->assertSee('https://github.com/LuisFer-1609/muse-integration/issues')
             ->assertSee('Pasos para reproducir')
             ->assertSee('Resultado obtenido')
@@ -169,7 +171,11 @@ class DashboardTest extends TestCase
         $this->assertIsArray($payload);
         $this->assertSame('LuisFer-1609/muse-integration', $payload['repository']);
         $this->assertSame('https://api.github.com/repos/LuisFer-1609/muse-integration/issues', $payload['issues_api_url']);
+        $this->assertSame('https://api.github.com/repos/LuisFer-1609/muse-integration/commits', $payload['commits_api_url']);
+        $this->assertSame('https://api.github.com/repos/LuisFer-1609/muse-integration/pulls', $payload['pulls_api_url']);
         $this->assertGreaterThan(0, $payload['summary']['open']);
+        $this->assertGreaterThan(0, $payload['summary']['detected_fixes']);
+        $this->assertNotEmpty($payload['audited_fixes']);
     }
 
     /**

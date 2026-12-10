@@ -1,4 +1,5 @@
 import {
+    DETECTION_META,
     IMPACT_META,
     classifyCommitOrPR,
     classifyFixImpact,
@@ -376,6 +377,7 @@ const initGitHubQa = () => {
     const fixesEmpty = document.getElementById('qa-fixes-empty');
     const fixesSearchInput = document.getElementById('qa-fixes-search');
     const fixesImpactSelect = document.getElementById('qa-fixes-impact');
+    const fixesModeSelect = document.getElementById('qa-fixes-mode');
     const fixesKindSelect = document.getElementById('qa-fixes-kind');
 
     const consoleCard = document.getElementById('qa-console-card');
@@ -673,10 +675,15 @@ const initGitHubQa = () => {
     const getFilteredFixes = () => {
         const term = (fixesSearchInput?.value ?? '').trim().toLowerCase();
         const impact = fixesImpactSelect?.value ?? '';
+        const mode = fixesModeSelect?.value ?? '';
         const kind = fixesKindSelect?.value ?? '';
 
         return state.auditedFixes.filter((fix) => {
             if (impact && (fix.impact?.tier ?? 'medium') !== impact) {
+                return false;
+            }
+
+            if (mode && (fix.detection_mode ?? 'free_text') !== mode) {
                 return false;
             }
 
@@ -694,6 +701,8 @@ const initGitHubQa = () => {
                 fix.message,
                 fix.author,
                 fix.branch ?? '',
+                fix.detection_label ?? '',
+                fix.detection_badge ?? '',
                 ...(fix.matched_rules ?? []),
             ]
                 .join(' ')
@@ -706,6 +715,8 @@ const initGitHubQa = () => {
     const renderFixRow = (fix) => {
         const tier = fix.impact?.tier ?? 'medium';
         const meta = IMPACT_META[tier] ?? IMPACT_META.medium;
+        const detectionMode = fix.detection_mode ?? 'free_text';
+        const detectionMeta = DETECTION_META[detectionMode] ?? DETECTION_META.free_text;
         const kindLabel = fix.kind === 'pr' ? `PR #${fix.pr_number}` : 'Commit';
         const fallbackUrl = fix.kind === 'pr' ? state.pullsUrl : state.commitsUrl;
         const linkUrl = safeGitHubUrl(fix.url, fallbackUrl);
@@ -740,6 +751,7 @@ const initGitHubQa = () => {
                                 <span class="size-1.5 rounded-full ${meta.dotClass}" aria-hidden="true"></span>
                                 ${escapeHtml(meta.badge)}
                             </span>
+                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${detectionMeta.badgeClass}" title="Origen: ${escapeHtml(detectionMeta.label)}">${escapeHtml(detectionMeta.badge)}</span>
                             ${sensitiveBadge}
                         </div>
 
@@ -1055,46 +1067,65 @@ const initGitHubQa = () => {
         const pulls = Array.isArray(pullsPayload) ? pullsPayload : [];
 
         const detectedCommits = [];
+        const genericCandidates = [];
 
         for (const commit of commits) {
             const fullMessage = String(commit?.commit?.message ?? '');
             const firstLine = fullMessage.split('\n')[0].trim();
+            const sha = String(commit.sha ?? '');
             const classification = classifyCommitOrPR({
                 message: fullMessage,
             });
 
-            if (!classification.isFix) {
-                continue;
+            if (classification.isFix) {
+                detectedCommits.push({
+                    kind: 'commit',
+                    pr_number: null,
+                    sha,
+                    short_sha: sha.slice(0, 7) || 'commit',
+                    branch: null,
+                    message: firstLine || `Commit ${sha.slice(0, 7)}`,
+                    author: commit?.author?.login ?? commit?.commit?.author?.name ?? 'GitHub',
+                    date: formatIsoUtc(commit?.commit?.author?.date ?? commit?.commit?.committer?.date),
+                    url: safeGitHubUrl(commit?.html_url, `${state.commitsUrl}/${sha}`),
+                    files_count: 0,
+                    additions: 0,
+                    deletions: 0,
+                    total_lines: 0,
+                    stats_available: false,
+                    detection_mode: classification.detectionMode,
+                    detection_label: classification.detectionLabel,
+                    detection_badge: classification.detectionBadge,
+                    matched_rules: classification.matchedRules,
+                    closes_issues: classification.closesIssues,
+                    impact: classifyFixImpact({ filesCount: 0, totalLines: 0, filenames: [] }),
+                });
+            } else if (classification.needsDiffInspection && sha) {
+                genericCandidates.push({
+                    commit,
+                    fullMessage,
+                    firstLine,
+                    sha,
+                });
             }
-
-            const sha = String(commit.sha ?? '');
-
-            detectedCommits.push({
-                kind: 'commit',
-                pr_number: null,
-                sha,
-                short_sha: sha.slice(0, 7) || 'commit',
-                branch: null,
-                message: firstLine || `Commit ${sha.slice(0, 7)}`,
-                author: commit?.author?.login ?? commit?.commit?.author?.name ?? 'GitHub',
-                date: formatIsoUtc(commit?.commit?.author?.date ?? commit?.commit?.committer?.date),
-                url: safeGitHubUrl(commit?.html_url, `${state.commitsUrl}/${sha}`),
-                files_count: 0,
-                additions: 0,
-                deletions: 0,
-                total_lines: 0,
-                stats_available: false,
-                matched_rules: classification.matchedRules,
-                closes_issues: classification.closesIssues,
-                impact: classifyFixImpact({ filesCount: 0, totalLines: 0, filenames: [] }),
-            });
         }
 
         const commitDetailMap = new Map();
-        const detailTargets = detectedCommits.slice(0, MAX_COMMIT_DETAILS_TO_AUDIT);
+        const reservedForGeneric = Math.min(genericCandidates.length, 3);
+        const keywordDetailCount = Math.min(
+            detectedCommits.length,
+            MAX_COMMIT_DETAILS_TO_AUDIT - reservedForGeneric
+        );
+        const genericDetailCount = Math.min(
+            genericCandidates.length,
+            MAX_COMMIT_DETAILS_TO_AUDIT - keywordDetailCount
+        );
 
-        await Promise.all(
-            detailTargets.map(async (entry) => {
+        const detailTargets = detectedCommits.slice(0, keywordDetailCount);
+        const genericTargets = genericCandidates.slice(0, genericDetailCount);
+
+        await Promise.all([
+            ...detailTargets.map(async (entry) => {
                 if (!entry.sha) {
                     return;
                 }
@@ -1119,8 +1150,64 @@ const initGitHubQa = () => {
                 } catch {
                     // Keep summary entry without diff stats if individual detail call hits rate-limit
                 }
-            })
-        );
+            }),
+            ...genericTargets.map(async ({ commit, fullMessage, firstLine, sha }) => {
+                try {
+                    const detail = await fetchGitHubJson(`${state.commitsApiUrl}/${encodeURIComponent(sha)}`, signal);
+                    const files = Array.isArray(detail?.files) ? detail.files : [];
+                    const additions = Number(detail?.stats?.additions ?? 0);
+                    const deletions = Number(detail?.stats?.deletions ?? 0);
+                    const totalLines = Number(detail?.stats?.total ?? additions + deletions);
+
+                    const diffClassification = classifyCommitOrPR({
+                        message: fullMessage,
+                        diff: {
+                            files,
+                            stats: {
+                                total: totalLines,
+                                additions,
+                                deletions,
+                            },
+                        },
+                    });
+
+                    if (!diffClassification.isFix) {
+                        return;
+                    }
+
+                    const filenames = files.map((file) => String(file?.filename ?? '')).filter(Boolean);
+                    const filesCount = files.length;
+
+                    const diffEntry = {
+                        kind: 'commit',
+                        pr_number: null,
+                        sha,
+                        short_sha: sha.slice(0, 7) || 'commit',
+                        branch: null,
+                        message: firstLine || `Commit ${sha.slice(0, 7)}`,
+                        author: commit?.author?.login ?? commit?.commit?.author?.name ?? 'GitHub',
+                        date: formatIsoUtc(commit?.commit?.author?.date ?? commit?.commit?.committer?.date),
+                        url: safeGitHubUrl(commit?.html_url, `${state.commitsUrl}/${sha}`),
+                        files_count: filesCount,
+                        additions,
+                        deletions,
+                        total_lines: totalLines,
+                        stats_available: true,
+                        detection_mode: diffClassification.detectionMode,
+                        detection_label: diffClassification.detectionLabel,
+                        detection_badge: diffClassification.detectionBadge,
+                        matched_rules: diffClassification.matchedRules,
+                        closes_issues: diffClassification.closesIssues,
+                        impact: classifyFixImpact({ filesCount, totalLines, filenames }),
+                    };
+
+                    detectedCommits.push(diffEntry);
+                    commitDetailMap.set(sha, diffEntry);
+                } catch {
+                    // Skip generic commit if detail lookup hits rate-limit
+                }
+            }),
+        ]);
 
         const detectedPrs = [];
 
@@ -1164,13 +1251,17 @@ const initGitHubQa = () => {
                 deletions: 0,
                 total_lines: 0,
                 stats_available: false,
+                detection_mode: classification.detectionMode,
+                detection_label: classification.detectionLabel,
+                detection_badge: classification.detectionBadge,
                 matched_rules: classification.matchedRules,
                 closes_issues: classification.closesIssues,
                 impact: classifyFixImpact({ filesCount: 0, totalLines: 0, filenames: [] }),
             });
         }
 
-        const remainingDetailBudget = Math.max(0, MAX_COMMIT_DETAILS_TO_AUDIT - detailTargets.length);
+        const usedDetailBudget = detailTargets.length + genericTargets.length;
+        const remainingDetailBudget = Math.max(0, MAX_COMMIT_DETAILS_TO_AUDIT - usedDetailBudget);
 
         if (remainingDetailBudget > 0 && detectedPrs.length > 0) {
             await Promise.all(
@@ -1378,7 +1469,7 @@ const initGitHubQa = () => {
         control?.addEventListener('change', renderIssues);
     }
 
-    for (const control of [fixesSearchInput, fixesImpactSelect, fixesKindSelect]) {
+    for (const control of [fixesSearchInput, fixesImpactSelect, fixesModeSelect, fixesKindSelect]) {
         control?.addEventListener('input', renderFixes);
         control?.addEventListener('change', renderFixes);
     }

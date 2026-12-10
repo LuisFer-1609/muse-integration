@@ -227,8 +227,8 @@ class GitHubQaDataProvider
     }
 
     /**
-     * Backup audited fixes classified with the exact unified Muse rules
-     * (shown only while in cache/offline fallback mode).
+     * Backup audited fixes illustrating all 3 detection modes (Estándar, Lenguaje libre, Por diff)
+     * and all 4 impact tiers (Crítico, Estructural, Puntual, Micro-fix).
      *
      * @return list<array<string, mixed>>
      */
@@ -243,9 +243,9 @@ class GitHubQaDataProvider
                 'date' => '2026-12-09 21:14 UTC',
                 'url' => self::COMMITS_URL,
                 'files' => [
-                    'app/Http/Middleware/MuseApiToken.php',
-                    'app/Services/Muse/MuseGuardrails.php',
-                    'tests/Feature/MuseResponderEndpointTest.php',
+                    ['filename' => 'app/Http/Middleware/MuseApiToken.php', 'status' => 'modified'],
+                    ['filename' => 'app/Services/Muse/MuseGuardrails.php', 'status' => 'modified'],
+                    ['filename' => 'tests/Feature/MuseResponderEndpointTest.php', 'status' => 'modified'],
                 ],
                 'additions' => 42,
                 'deletions' => 18,
@@ -253,16 +253,16 @@ class GitHubQaDataProvider
             [
                 'kind' => 'commit',
                 'sha' => '7f3a10d4e9b234567890abcdef1234567890def0',
-                'message' => 'fix(messenger): solución a fallo de idempotencia y normalización en MessengerInteractionProcessor',
+                'message' => 'ya quedó la validación del webhook de Messenger que fallaba con saltos de línea',
                 'author' => 'LuisFer-1609',
                 'date' => '2026-12-08 18:45 UTC',
                 'url' => self::COMMITS_URL,
                 'files' => [
-                    'app/Services/Messenger/MessengerInteractionProcessor.php',
-                    'app/Services/Messenger/MessengerIdempotency.php',
-                    'app/Jobs/ProcessMessengerMessage.php',
-                    'app/ReportNormalizer.php',
-                    'tests/Feature/MessengerWebhookTest.php',
+                    ['filename' => 'app/Services/Messenger/MessengerInteractionProcessor.php', 'status' => 'modified'],
+                    ['filename' => 'app/Services/Messenger/MessengerIdempotency.php', 'status' => 'modified'],
+                    ['filename' => 'app/Jobs/ProcessMessengerMessage.php', 'status' => 'modified'],
+                    ['filename' => 'app/ReportNormalizer.php', 'status' => 'modified'],
+                    ['filename' => 'tests/Feature/MessengerWebhookTest.php', 'status' => 'modified'],
                 ],
                 'additions' => 98,
                 'deletions' => 34,
@@ -272,13 +272,13 @@ class GitHubQaDataProvider
                 'pr_number' => 14,
                 'sha' => '4d8b55c1a2c34567890abcdef12345678901234a',
                 'branch' => 'fix/105-movements-search-reset',
-                'message' => 'PR #14 · fix(dashboard): arregla filtro de movimientos y actualización de contador visible',
+                'message' => 'fix(dashboard): arregla filtro de movimientos y actualización de contador visible',
                 'author' => 'LuisFer-1609',
                 'date' => '2026-12-07 16:20 UTC',
                 'url' => self::PULLS_URL,
                 'files' => [
-                    'resources/js/dashboard.js',
-                    'resources/views/dashboard.blade.php',
+                    ['filename' => 'resources/js/dashboard.js', 'status' => 'modified'],
+                    ['filename' => 'resources/views/dashboard.blade.php', 'status' => 'modified'],
                 ],
                 'additions' => 31,
                 'deletions' => 12,
@@ -286,12 +286,12 @@ class GitHubQaDataProvider
             [
                 'kind' => 'commit',
                 'sha' => '2b19e7f3c4d4567890abcdef123456789056789b',
-                'message' => 'patch(ui): corrección menor de alineación en badge del header',
+                'message' => 'cambios',
                 'author' => 'LuisFer-1609',
                 'date' => '2026-12-06 14:10 UTC',
                 'url' => self::COMMITS_URL,
                 'files' => [
-                    'resources/views/dashboard.blade.php',
+                    ['filename' => 'resources/views/dashboard.blade.php', 'status' => 'modified'],
                 ],
                 'additions' => 6,
                 'deletions' => 4,
@@ -299,15 +299,26 @@ class GitHubQaDataProvider
         ];
 
         return array_map(function (array $entry): array {
+            $totalLines = $entry['additions'] + $entry['deletions'];
+            $filenames = array_map(fn (array $file): string => $file['filename'], $entry['files']);
+
             $classification = GitHubQaAuditClassifier::classifyCommitOrPR([
                 'message' => $entry['message'],
                 'branch' => $entry['branch'] ?? null,
+                'diff' => [
+                    'files' => $entry['files'],
+                    'stats' => [
+                        'total' => $totalLines,
+                        'additions' => $entry['additions'],
+                        'deletions' => $entry['deletions'],
+                    ],
+                ],
             ]);
-            $totalLines = $entry['additions'] + $entry['deletions'];
+
             $impact = GitHubQaAuditClassifier::classifyFixImpact(
-                count($entry['files']),
+                count($filenames),
                 $totalLines,
-                $entry['files']
+                $filenames
             );
 
             return [
@@ -316,15 +327,18 @@ class GitHubQaDataProvider
                 'sha' => $entry['sha'],
                 'short_sha' => substr($entry['sha'], 0, 7),
                 'branch' => $entry['branch'] ?? null,
-                'message' => $entry['message'],
+                'message' => $entry['kind'] === 'pr' ? 'PR #'.$entry['pr_number'].' · '.$entry['message'] : $entry['message'],
                 'author' => $entry['author'],
                 'date' => $entry['date'],
                 'url' => $entry['url'],
-                'files_count' => count($entry['files']),
+                'files_count' => count($filenames),
                 'additions' => $entry['additions'],
                 'deletions' => $entry['deletions'],
                 'total_lines' => $totalLines,
                 'stats_available' => true,
+                'detection_mode' => $classification['detection_mode'] ?? 'free_text',
+                'detection_label' => $classification['detection_label'] ?? 'Lenguaje libre',
+                'detection_badge' => $classification['detection_badge'] ?? 'Lenguaje libre',
                 'matched_rules' => $classification['matched_rules'],
                 'closes_issues' => $classification['closes_issues'],
                 'impact' => $impact,

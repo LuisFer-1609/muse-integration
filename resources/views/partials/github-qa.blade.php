@@ -12,6 +12,11 @@
         'medium' => ['Puntual', 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200', 'bg-amber-500'],
         'low' => ['Micro-fix', 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200', 'bg-sky-500'],
     ];
+    $detectionMeta = [
+        'standard' => ['Estándar', 'Estándar', 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200'],
+        'free_text' => ['Lenguaje libre', 'Lenguaje libre', 'bg-indigo-50/80 text-indigo-700 ring-1 ring-inset ring-indigo-200/80'],
+        'diff' => ['Por diff', 'Detectado por diff', 'bg-violet-50/80 text-violet-700 ring-1 ring-inset ring-violet-200/80'],
+    ];
     $consoleStatusMeta = [
         'created' => 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200',
         'duplicate' => 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200',
@@ -300,6 +305,12 @@
                     <option value="medium">Puntual (Medio)</option>
                     <option value="low">Micro-fix (Bajo)</option>
                 </select>
+                <select id="qa-fixes-mode" aria-label="Filtrar por modo de detección" class="{{ $qaField }}">
+                    <option value="">Detección: Todas</option>
+                    <option value="standard">Estándar</option>
+                    <option value="free_text">Lenguaje libre</option>
+                    <option value="diff">Por diff</option>
+                </select>
                 <select id="qa-fixes-kind" aria-label="Filtrar por origen" class="{{ $qaField }}">
                     <option value="">Origen: Todos</option>
                     <option value="commit">Commits</option>
@@ -310,6 +321,7 @@
             <div id="qa-fixes-list" class="divide-y divide-slate-200/80">
                 @foreach ($githubQa['audited_fixes'] as $fix)
                     @php([$impBadgeLabel, $impBadgeClass, $impDotClass] = $impactMeta[$fix['impact']['tier'] ?? 'medium'] ?? $impactMeta['medium'])
+                    @php([$detBadgeLabel, $detFullLabel, $detBadgeClass] = $detectionMeta[$fix['detection_mode'] ?? 'free_text'] ?? $detectionMeta['free_text'])
                     <article class="px-5 py-4 transition hover:bg-slate-50/70 sm:px-6">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0 flex-1">
@@ -320,6 +332,7 @@
                                         <span class="size-1.5 rounded-full {{ $impDotClass }}" aria-hidden="true"></span>
                                         {{ $impBadgeLabel }}
                                     </span>
+                                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium {{ $detBadgeClass }}" title="Origen: {{ $detFullLabel }}">{{ $detBadgeLabel }}</span>
                                     @if ($fix['impact']['touches_sensitive'] ?? false)
                                         <span class="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-inset ring-red-200">Auth / Config raíz</span>
                                     @endif

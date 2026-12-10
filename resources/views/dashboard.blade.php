@@ -86,33 +86,6 @@
         <div class="flex flex-wrap items-center gap-2 text-sm">
             <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1" role="tablist" aria-label="Secciones del panel">
                 <a
-                    href="{{ route('dashboard') }}"
-                    role="tab"
-                    aria-selected="{{ $isFinancialSection ? 'true' : 'false' }}"
-                    @class([
-                        'rounded-lg px-3.5 py-1.5 font-medium transition',
-                        'bg-white text-slate-900 shadow-xs' => $isFinancialSection,
-                        'text-slate-600 hover:text-slate-900' => ! $isFinancialSection,
-                    ])
-                >Finanzas</a>
-                <a
-                    href="{{ route('dashboard', ['vista' => 'mensajes']) }}"
-                    role="tab"
-                    aria-selected="{{ $isMessengerSection ? 'true' : 'false' }}"
-                    @class([
-                        'inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition',
-                        'bg-white text-slate-900 shadow-xs' => $isMessengerSection,
-                        'text-slate-600 hover:text-slate-900' => ! $isMessengerSection,
-                    ])
-                >
-                    <span>Mensajes (Messenger)</span>
-                    <span @class([
-                        'rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums',
-                        'bg-blue-50 text-blue-700' => $isMessengerSection,
-                        'bg-slate-200/80 text-slate-700' => ! $isMessengerSection,
-                    ])>{{ $messengerSummary['total'] }}</span>
-                </a>
-                <a
                     href="{{ route('dashboard', ['vista' => 'github-qa']) }}"
                     role="tab"
                     aria-selected="{{ $isGithubQaSection ? 'true' : 'false' }}"

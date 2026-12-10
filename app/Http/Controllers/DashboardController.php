@@ -48,12 +48,12 @@ class DashboardController extends Controller
         } elseif ($requestedSection === 'mensajes') {
             $activeSection = 'mensajes';
             $selected = $messengerReports->first();
-        } elseif (in_array($requestedSection, ['github-qa', 'github_qa', 'github', 'qa'], true)) {
-            $activeSection = 'github-qa';
-            $selected = null;
-        } else {
+        } elseif ($requestedSection === 'finanzas') {
             $activeSection = 'finanzas';
             $selected = $financialReports->last();
+        } else {
+            $activeSection = 'github-qa';
+            $selected = null;
         }
 
         $months = ReportNormalizer::months($reports);
